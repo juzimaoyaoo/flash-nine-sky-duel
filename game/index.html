@@ -1,0 +1,15 @@
+<!doctype html><html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Flash Nine — Sky Duel</title><meta name="theme-color" content="#051934">
+<style>
+*{box-sizing:border-box}body{margin:0;color:#fff;background:radial-gradient(ellipse,#103269,#030e26);height:100dvh;width:100%;display:grid;place-items:center;overflow:hidden;font-family:system-ui;-webkit-user-select:none;user-select:none;touch-action:none}
+main{position:relative;width:min(100vw,177.77778dvh);aspect-ratio:16/9}
+canvas,#controls{position:absolute;inset:0;width:100%;height:100%}#controls{pointer-events:none}
+button{pointer-events:auto;color:transparent;font-size:0;position:absolute;background:transparent;border:none;border-radius:10px;cursor:pointer;touch-action:none;-webkit-tap-highlight-color:transparent}
+button:focus-visible{outline:4px solid white;outline-offset:3px;box-shadow:0 0 0 8px #0673a7}
+#ann{position:absolute;clip-path:inset(50%);height:1px;width:1px;overflow:hidden}aside{display:none}
+@media (orientation:portrait) and (max-width:800px){aside{display:block;position:fixed;bottom:9%;font-size:14px;text-align:center;line-height:1.6;color:#b8e8f9}}
+</style></head><body id="board">
+<main id="arena"><canvas id="field" width="1600" height="900" role="img" aria-label="Flash Nine. Fly through nine gold rings. Wait for gold and pick a lane only once per ring. Time the white pulse for 300 points."></canvas><div id="controls"></div><div id="ann" role="status" aria-live="polite"></div></main><aside>Turn sideways for larger controls.<br>Tap the gold lane as its rings meet.</aside>
+<script src="engine.js"></script><script src="sky.js"></script><script src="wings.js"></script><script src="view.js"></script><script src="app.js"></script>
+</body></html>

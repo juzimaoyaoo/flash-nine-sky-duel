@@ -1,0 +1,38 @@
+# The bug a victory screen could hide
+
+A duel ends with the same winning score every time you replay it. On a crowded booth floor, a volunteer looking at that screen could easily miss a worse problem. Did the database quietly give the winner two entries? And could the next visitor race that winner without putting the old score on the board again?
+
+## One course, two independent judges
+
+The game records a seed and at most one lane and timestamp per gate for each pilot. A single monotonic clock determines when each gate closes. The display can lower its resolution on a slow machine without changing any scoring deadlines.
+
+The browser scores immediately. The Python event desk independently regenerates the course from the seed and recomputes the result. Both pilot rows and one receipt commit together. A retry with the same ID and inputs returns the board again. A changed replay under the same ID is rejected. The replay on screen never calls the scoring endpoint. The handoff keeps the previous winner in memory as a rival.
+
+The first browser-only build checked for duplicate IDs in the top nine. A zero-point flight fell off the board, then a retry counted it again. Now the local fallback keeps its own daily list of flight IDs. Run `node tests/test_board.cjs` to repeat that exact failure case. The booth uses SQLite receipts instead.
+
+## Tools and authorship
+
+Binbin Xu commissioned this competition build and directed the choice to pursue an original game and a code-driven demonstration. OpenAI Codex assisted extensively with the concept, implementation, procedural artwork, debugging, tests and demo production. Sound generated the four short game effects. There is no recorded music, player footage, borrowed game art or external gameplay API. The exhibition uses scripted inputs on the actual local app, recorded in desktop Chrome. Scores come from the game.
+
+JetBrains PyCharm 2026.3.2 was used for project configuration, code inspections and formatting via its bundled command-line tools. The inspection profile, module and local Python run configuration are committed. The AI assistance came from Codex. No use of Junie or Air is claimed.
+
+The first project inspection identified ambiguous optional stroke parameters in the jet and HUD renderers, unused JavaScript constants, a redundant Python path variable, and asynchronous UI calls whose results were ignored. The drawing helpers now explicitly default their optional outline to null. The HTTP handlers send their JSON response and return explicitly. The UI marks intentional background calls while the publish function handles retries. A second pass also flagged reliance on the loop's last vector in a test. The test now checks that its dataset is nonempty and selects the final record explicitly.
+
+To repeat the checks on macOS, run the following from this directory, adjusting the PyCharm location if needed.
+
+```sh
+BIN="/Applications/PyCharm.app/Contents/bin"
+"$BIN/inspect.sh" "$PWD" "$PWD/.idea/inspectionProfiles/FlightDesk.xml" \
+  "$(mktemp -d)" -d "$PWD" -v2
+```
+
+For formatting the bundled formatter was run with `-allowDefaults -r -m '*.js,*.py,*.cjs'` on a staging copy. The three Python syntax trees were compared before adopting the formatted files. Remaining IDE warnings include dynamic CommonJS resolution and HTTP on the loopback address. Runtime checks matter here.
+
+## Evidence from the test runs
+
+* A real two-player keyboard run in desktop Chrome produced FOX 100, EON 780. After replay and handoff, the isolated local database held one receipt and two scores.
+* The automated cross-check exercised 1,280 flights, including 320 ghost challenges. All 17,280 gate checks and cumulative totals agreed. The HTTP harness compared 1,280 uploads and 1,280 board reads with the browser engine.
+* Eight concurrent local clients sent 3,000 requests for 1,000 distinct two-player flights. The board retained nine leaders. The service tests also cover interrupted writes, date changes and restarts.
+* Twelve simulated UI groups cover simultaneous touches, key repeats, replay isolation, focus changes, quota failures, handoff and screen updates. Re-entering a suspended tab used to pause it again on its first visible frame. Resume now resets the last-frame timestamp.
+
+These are local software tests. No live audience trial or measured improvement in booth throughput is claimed.

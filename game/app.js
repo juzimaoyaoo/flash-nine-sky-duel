@@ -1,0 +1,440 @@
+// Same code runs on a static site and at the loopback booth. Network play,
+// tracking and persistent identity are intentionally absent.
+;(function () {
+    'use strict'
+    const F = Flight, canvas = document.getElementById('field'), ctx = canvas.getContext('2d', {alpha: false})
+    const controls = document.getElementById('controls'), ann = document.getElementById('ann')
+    const booth = location.hostname === '127.0.0.1' && location.port === '8749'
+    let memory = {}, prior = '', start = 0, last = performance.now(), lastAction = last, seen = 0, prevRound = -1,
+        matches = 0, dirty = true
+    const cache = 'flash-nine-v1-', unsaved = new Set()
+
+    function read(k) {
+        if (unsaved.has(k)) return memory[k]
+        try {
+            return JSON.parse(localStorage.getItem(cache + k))
+        } catch {
+            return memory[k]
+        }
+    }
+
+    function write(k, v) {
+        memory[k] = v
+        try {
+            localStorage.setItem(cache + k, JSON.stringify(v));
+            unsaved.delete(k);
+            return true
+        } catch {
+            unsaved.add(k);
+            return false
+        }
+    }
+
+    const fresh = () => {
+        let v = read('scores');
+        return v?.day === F.day() && Array.isArray(v.scores) ? v : F.empty()
+    }
+    const u = {
+        page: location.hash === '#board' ? 'board' : 'home',
+        names: ['ICE', 'JET'],
+        mode: 'solo',
+        ghost: null,
+        clock: 0,
+        idle: 0,
+        table: fresh(),
+        note: booth ? 'FLIGHT DESK' : 'LOCAL BOARD',
+        full: false,
+        mute: !!read('muted'),
+        elapsed: 0,
+        hover: null
+    }
+// The projection screen only needs a callsign and a score. No input traces
+// cross the channel. A short expiry also clears a closed pilot window.
+    let relay = null, nextUpdate = 0, expires = 0
+    try {
+        if (location.protocol !== 'file:' && typeof BroadcastChannel === 'function') {
+            relay = new BroadcastChannel('flash-nine:' + location.pathname.replace(/index\.html$/, ''))
+            relay.onmessage = ({data: msg}) => {
+                if (u.page !== 'board') return
+                u.live = msg;
+                expires = performance.now() + (msg?.final ? 5200 : 1750);
+                dirty = true
+            }
+        }
+    } catch {
+    }
+
+    function announce(final = false) {
+        if (!relay || !u.run || u.replay) return
+        const scores = u.run.players.map((p, j) => ({name: p.name, points: F.result(u.run, j, u.elapsed).points}))
+        if (u.mode === 'echo') scores.push({name: 'GHOST', points: F.result(u.ghost, 0, u.elapsed).points})
+        relay.postMessage({scores, ring: 1 + F.status(u.elapsed).i, paused: u.paused, final})
+    }
+
+    const sounds = {}
+    for (let name of ['perfect', 'launch', 'miss', 'pass']) {
+        const a = new Audio(name + '.mp3');
+        a.preload = 'auto';
+        a.volume = name === 'launch' ? .35 : .53;
+        sounds[name] = a
+    }
+
+    function fx(name) {
+        if (u.mute) return
+        const a = sounds[name];
+        a.currentTime = 0
+        try {
+            a.play().catch(() => {
+            })
+        } catch {
+        }
+    }
+
+    function rnd() {
+        if (globalThis.crypto?.getRandomValues) return crypto.getRandomValues(new Uint32Array(1))[0] || 1
+        return 1 + Math.floor(Math.random() * 4294967295)
+    }
+
+    function token() {
+        return [rnd(), rnd()].map(n => Number(n).toString(16).padStart(8, '0')).join('')
+    }
+
+    function page(name) {
+        u.page = name;
+        u.hover = null;
+        lastAction = performance.now();
+        dirty = true
+    }
+
+    function home() {
+        if (u.page === 'play' && !u.replay) relay?.postMessage(null)
+        u.live = null;
+        u.paused = false;
+        u.replay = false;
+        u.run = null;
+        u.elapsed = 0
+        matches++;
+        u.names = [0, 1].map(j => F.names[(j + matches * 2) % F.names.length])
+        if (location.hash === '#board') {
+            try {
+                history.replaceState(null, '', location.pathname + location.search)
+            } catch {
+            }
+        }
+        page('home')
+    }
+
+    function play(replay = false) {
+        if (!replay) u.run = F.create(token(), u.mode === 'echo' ? u.ghost.seed : rnd(), u.names.slice(0, u.mode === 'duel' ? 2 : 1))
+        u.replay = replay;
+        u.paused = false;
+        u.elapsed = 0;
+        seen = 0;
+        prevRound = -1
+        start = performance.now();
+        nextUpdate = 0;
+        page('play');
+        fx('launch')
+    }
+
+    function pause() {
+        if (u.page !== 'play' || u.paused) return;
+        u.paused = true;
+        dirty = true;
+        lastAction = performance.now()
+    }
+
+    function resume() {
+        last = performance.now();
+        start = last - u.elapsed;
+        u.paused = false;
+        dirty = true;
+        lastAction = performance.now()
+    }
+
+    async function data(path, config) {
+        const res = await fetch(path, {cache: 'no-store', signal: AbortSignal.timeout(3500), ...config})
+        if (!res.ok) throw Error('Flight desk unavailable')
+        return res.json()
+    }
+
+    async function publish(run) {
+        const won = run.players.length === 1 || F.compare(F.result(run, 0), F.result(run, 1)) <= 0 ? 0 : 1
+        // Preserve the rival while watching a replay. An echo never competes on the board.
+        u.nextGhost = {...run, players: [run.players[won]]}
+        if (!booth) {
+            u.table = F.merge(fresh(), run)
+            u.note = write('scores', u.table) ? 'LOCAL BOARD' : 'SESSION ONLY'
+            return
+        }
+        u.note = 'SAVING'
+        for (let i = 0; i < 2; i++) {
+            try {
+                u.table = await data('/api/run', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify(run)
+                })
+                u.note = 'DESK VERIFIED';
+                return
+            } catch {
+            }
+        }
+        u.note = 'DESK OFFLINE · NOT RANKED'
+    }
+
+    async function refresh() {
+        if (booth) {
+            try {
+                u.table = await data('/api/board');
+                u.note = 'FLIGHT DESK'
+            } catch {
+                u.note = 'OFFLINE'
+            }
+        } else u.table = fresh()
+        dirty = true
+    }
+
+    function tap(side, lane, now) {
+        if (u.page !== 'play' || u.paused || u.replay) return
+        let time = now - start
+        if (!F.take(u.run, time, side, lane)) return
+        const {i} = F.status(time)
+        const points = F.award(i, F.course(u.run.seed)[i], u.run.players[side].taps[i])[0]
+        fx(points === 300 ? 'perfect' : points ? 'pass' : 'miss')
+    }
+
+    function end() {
+        page('end');
+        u.idle = 0
+        if (!u.replay) {
+            announce(true);
+            void publish(u.run)
+        }
+        dirty = true
+    }
+
+    function action(key, now = performance.now()) {
+        lastAction = performance.now();
+        dirty = true
+        if (/^lane[012]$/.test(key) && u.mode !== 'duel') return tap(0, +key[4], now)
+        if (/^hit[01][012]$/.test(key)) return tap(+key[3], +key[4], now)
+        switch (key) {
+            case 'solo':
+            case 'duel':
+            case 'echo':
+                if (key === 'echo' && !u.ghost) return
+                u.mode = key;
+                page('setup');
+                break
+            case 'pause':
+                pause();
+                break
+            case 'resume':
+                resume();
+                break
+            case 'retry':
+            case 'fly':
+                play();
+                break
+            case 'watch':
+                play(true);
+                break
+            case 'sound':
+                u.mute = !u.mute;
+                write('muted', u.mute);
+                if (!u.mute) fx('pass'); else Object.values(sounds).forEach(a => a.pause());
+                break
+            case 'board':
+                page('board');
+                void refresh();
+                break
+            case 'menu':
+            case 'back':
+                if (u.nextGhost) u.ghost = u.nextGhost
+                home();
+                break
+            case 'full':
+                try {
+                    if (document.fullscreenElement) document.exitFullscreen().catch(() => {
+                    })
+                    else document.documentElement.requestFullscreen().catch(() => {
+                    })
+                } catch {
+                }
+                break
+            case 'name0':
+            case 'name1': {
+                let side = +key[4], i = F.names.indexOf(u.names[side])
+                do {
+                    i = (i + 1) % F.names.length
+                } while (F.names[i] === u.names[1 - side])
+                u.names[side] = F.names[i];
+                break
+            }
+        }
+    }
+
+    function eventTime(event) {
+        const time = performance.now()
+        return event.timeStamp <= time && event.timeStamp > time - 110 ? event.timeStamp : time
+    }
+
+    const down = new Set()
+    addEventListener('keydown', e => {
+        if (e.ctrlKey || e.altKey || e.metaKey || e.repeat || down.has(e.code)) return
+        if (e.key === 'Tab') return
+        down.add(e.code)
+        let k = e.key.toLowerCase(), id
+        if (k === 'escape') id = u.page === 'play' ? (u.paused ? 'resume' : 'pause') : 'back'
+        else if ((k === 'enter' || k === ' ') && e.target.tagName === 'BUTTON') id = e.target.dataset.id
+        else if (u.page === 'home') id = ({
+            '1': 'solo',
+            '2': 'duel',
+            e: 'echo',
+            b: 'board',
+            ' ': 'solo',
+            enter: 'solo',
+            m: 'sound',
+            f: 'full'
+        })[k]
+        else if (u.page === 'setup') id = ({' ': 'fly', enter: 'fly', a: 'name0', j: 'name1'})[k]
+        else if (u.page === 'end') id = ({' ': 'retry', enter: 'retry', r: 'watch', n: 'menu'})[k]
+        else if (u.page === 'play') {
+            if (k === 'p' || (k === ' ' && u.paused)) id = u.paused ? 'resume' : 'pause'
+            else {
+                const index = ['KeyA', 'KeyS', 'KeyD', 'KeyJ', 'KeyK', 'KeyL'].indexOf(e.code)
+                const arrow = ['ArrowLeft', 'ArrowDown', 'ArrowRight'].indexOf(e.code)
+                if (index >= 0) id = 'hit' + Math.floor(index / 3) + (index % 3)
+                else if (arrow >= 0 && u.mode !== 'duel') id = 'hit0' + arrow
+            }
+        }
+        if (id) {
+            e.preventDefault();
+            action(id, eventTime(e))
+        }
+    })
+    addEventListener('keyup', e => down.delete(e.code))
+
+    function away() {
+        down.clear();
+        pause()
+    }
+
+    addEventListener('blur', away);
+    document.addEventListener('visibilitychange', () => {
+        if (document.hidden) away()
+    })
+    addEventListener('storage', e => {
+        if (e.key === cache + 'scores' && u.page === 'board') void refresh()
+    })
+    document.addEventListener('fullscreenchange', () => {
+        u.full = !!document.fullscreenElement;
+        dirty = true
+    })
+
+    function sync(list) {
+        const shape = list.map(b => b.key + b.name + b.x).join('|')
+        if (prior === shape) return
+        prior = shape;
+        controls.replaceChildren()
+        for (let v of list) {
+            const b = document.createElement('button');
+            b.dataset.id = v.key;
+            b.setAttribute('aria-label', v.name)
+            b.style.cssText = 'left:' + v.x / 16 + '%;top:' + v.y / 9 + '%;width:' + v.w / 16 + '%;height:' + v.h / 9 + '%'
+            b.addEventListener('pointerdown', e => {
+                if (e.button === 0) {
+                    e.preventDefault();
+                    action(v.key, eventTime(e))
+                }
+            })
+            b.addEventListener('click', e => {
+                if (!e.detail) action(v.key)
+            })
+            b.addEventListener('pointerenter', () => {
+                u.hover = v.key;
+                dirty = true
+            });
+            b.addEventListener('pointerleave', () => {
+                if (u.hover === v.key) u.hover = null;
+                dirty = true
+            })
+            controls.append(b)
+        }
+        ann.textContent = ({
+            home: 'Flash Nine. Press 1 for solo or 2 for a duel.',
+            setup: 'Press space to launch. A S D and J K L.',
+            play: u.paused ? 'Paused. Press P to resume.' : 'Tap the gold lane when the two rings meet.',
+            end: 'Flight complete. ' + u.run?.players.map((p, i) => p.name + ' ' + F.result(u.run, i).points).join(', '),
+            board: 'Daily leaderboard'
+        })[u.page]
+    }
+
+    let prev = 0, frames = [], low = false
+
+    function tick(now) {
+        requestAnimationFrame(tick)
+        const dt = now - last;
+        last = now
+        if (document.hidden) return
+        u.idle = now - lastAction
+        if ((u.page === 'end' && u.idle > 15000) || (u.page === 'setup' && u.idle > 30000) || (u.paused && u.idle > 45000)) action('menu')
+        if (!u.paused) u.clock += minDelta(dt)
+        if (u.page === 'play' && !u.paused) {
+            if (dt > 750 && u.elapsed > 400) {
+                pause();
+                return
+            }
+            u.elapsed = Math.max(u.elapsed, now - start)
+            const st = F.status(u.elapsed), {i, ms} = st
+            if (i !== prevRound) {
+                prevRound = i;
+                seen = 0
+            }
+            if (u.replay || u.mode === 'echo') {
+                const runners = u.mode === 'echo' ? [u.run.players[0], u.ghost.players[0]] : u.run.players
+                runners.forEach((p, n) => {
+                    const tap = F.visibleTap(p, i, ms)
+                    if (!tap || (seen & (1 << n)) || (!u.replay && n === 0)) return
+                    seen |= 1 << n
+                    const value = F.award(i, F.course(u.run.seed)[i], tap)[0]
+                    fx(value === 300 ? 'perfect' : value ? 'pass' : 'miss')
+                })
+            }
+            if (st.finished) end()
+        }
+        if (u.page === 'board' && u.live && now > expires) {
+            u.live = null;
+            dirty = true
+        }
+        if (u.page === 'play' && !u.replay && now >= nextUpdate) {
+            nextUpdate = now + 120;
+            announce()
+        }
+        if (!dirty && now - prev < (u.page === 'play' && !u.paused ? 0 : u.page === 'board' || u.paused ? 180 : 32)) return
+        if (u.page === 'play' && !u.paused && dt < 200 && dt > 3) {
+            frames.push(dt)
+            if (!low && frames.length >= 50 && frames.slice(-50).reduce((a, b) => a + b, 0) > 1480) {
+                low = true;
+                canvas.width = 1120;
+                canvas.height = 630
+            }
+            if (frames.length > 120) frames.shift()
+        }
+        prev = now;
+        dirty = false
+        ctx.setTransform(canvas.width / 1600, 0, 0, canvas.height / 900, 0, 0)
+        sync(paintView(ctx, u))
+    }
+
+    function minDelta(ms) {
+        return Math.max(0, Math.min(80, ms)) / 1000
+    }
+
+    setInterval(() => {
+        if (u.page === 'board' || u.page === 'home' && u.table.day !== F.day()) void refresh()
+    }, 1000)
+    if (u.page === 'board') void refresh()
+    requestAnimationFrame(tick)
+})()

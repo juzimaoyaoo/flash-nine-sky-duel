@@ -1,0 +1,17 @@
+const assert = require('node:assert/strict')
+const F = require('../game/engine.js')
+let table = F.empty()
+const blank = F.create('0000000000000001', 5, ['FOX'])
+table = F.merge(table, blank)
+for (let i = 2; i < 101; ++i) {
+    const flight = F.create(i.toString(16).padStart(16, '0'), i, ['ACE', 'FOX'])
+    F.course(i).forEach((lane, j) => F.take(flight, F.starts[j] + F.gates[j], 0, lane))
+    table = F.merge(table, flight)
+}
+assert.equal(table.plays, 100)
+assert.equal(table.scores.length, 9)
+assert(table.scores.every(s => s.points === 2700))
+assert(!table.scores.some(s => s.id === blank.id))
+assert.deepEqual(F.merge(table, blank), table)
+assert.deepEqual(F.merge({...table, day: '2000-01-01'}, blank).ids, [blank.id])
+console.log('PASS: 100 flights, 9 leaders, evicted ID retry, new day')
