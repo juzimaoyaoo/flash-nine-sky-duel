@@ -184,7 +184,9 @@
         return {pilots,log,n,g,progress:Math.min(1,(time-g.start)/(g.end-g.start)),done:time>=total}
     }
     // The rival commits at fixed instants. No access to future commands.
-    const lock=(run,i)=>run.route[Math.min(i,8)].end-260-((Math.imul(run.seed^(i*0x9e3779b9),0x45d9f3b)>>>9)%510)
+    const lock=(run,i)=>run.practice
+        ?run.route[Math.min(i,8)].end-[1050,850,650][Math.min(2,Math.floor(i/3))]
+        :run.route[Math.min(i,8)].end-260-((Math.imul(run.seed^(i*0x9e3779b9),0x45d9f3b)>>>9)%510)
     function rival(run,now) {
         if(!run.cpu)return
         run.decided??=0

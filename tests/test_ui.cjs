@@ -255,6 +255,34 @@ function score(s, duel = false) {
 
 const tests = []
 const check = (name, f) => tests.push([name, f])
+check('Practice teaches six gates, hands off three, preserves replays and never ranks or broadcasts',()=>{
+    for(const touch of [true,false]){
+        const s=sim()
+        s.tap('bot');s.frame()
+        touch?s.tap('coach'):s.press('t');s.frame()
+        assert(s.u.rush.practice)
+        for(let [i,g] of s.u.rush.route.entries()){
+            const lock=g.end-[1050,850,650][Math.floor(i/3)]
+            s.to(lock-180);s.tap('hit0'+g.crown)
+            s.to(lock-1);assert.equal(s.u.rush.decided,i)
+            s.to(lock+1);assert.equal(s.u.rush.decided,i+1)
+            s.to(lock+450);s.tap('hit0'+g.safe)
+        }
+        s.to(21600)
+        const orig=copy(s.u.grid)
+        assert.equal(orig.pilots[0].bank,900)
+        assert.equal(s.u.crownTable.scores.length,0)
+        s.tap('watch');s.frame();s.to(21600)
+        assert.deepEqual(copy(s.u.grid),orig)
+        s.tap('retry');s.frame()
+        assert(s.u.rush.practice)
+        s.to(21600);assert(!s.messages.some(m=>m?.rush))
+        touch?s.tap('graduate'):s.press('t');s.frame()
+        assert(!s.u.rush.practice)
+        s.to(1000);s.tap('hit0'+s.u.rush.route[0].safe)
+        s.to(21600);assert.equal(s.u.crownTable.scores.length,1)
+    }
+})
 for (const mode of ['bot','raid']) check('Crown '+mode+' steering, bank, pause, replay, podium, rematch and classic reset',()=>{
     const s=sim()
     s.start(mode)

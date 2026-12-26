@@ -12,6 +12,8 @@ Press **3** for a rival or **4** for two humans. Press Space. Steer with **A S D
 
 ![A close pass over the islands](media/crown.jpg)
 
+New to the duel? Press **3**, then **T** for practice. The CPU commits 1,050 ms before each of the first three gates, 850 ms for the next three and 650 ms for the last three. The first six offer a steering cue. Read the final three yourself. At the finish, press **T** again to race the regular CPU or rematch to practice. Practice stays off the daily board and spectator display.
+
 Try a bluff. Show gold, then peel off to mint before impact. A lone crown pays 200 cargo, then 260, 320 and up to 380 each. Two pilots in gold wipe out both loads. The storm wipes yours. Mint locks in your cargo plus 100 even if both pilots land there. Banked points are safe. At the ninth gate all surviving cargo banks automatically. The high bank wins. No steering means no points until you join.
 
 The CPU commits once per gate, 260–769 ms before impact. Look for LOCKED. It uses only the steering history available at that instant. Replay shows both paths, including feints. Press B from home for the daily standings. The two modes keep separate scores. Crown Run uses a browser-local top nine for human pilots and a live second window. Classic also supports a Python-validated leaderboard and the departing winner's ghost.

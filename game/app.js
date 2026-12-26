@@ -114,7 +114,7 @@
     }
 
     function closeCrown(){
-        if (!u.replay && u.rush.moves[0].length + (u.rush.cpu ? 0 : u.rush.moves[1].length)) {
+        if (!u.replay && !u.rush.practice && u.rush.moves[0].length + (u.rush.cpu ? 0 : u.rush.moves[1].length)) {
             const {day,scores:old}=dailyCrown()
             const scores=u.grid.pilots.slice(0,u.rush.cpu?1:2).filter((_,j)=>u.rush.moves[j].length).map(p=>({name:p.name,points:p.bank}))
             u.crownTable={day,scores:old.concat(scores).sort((a,b)=>b.points-a.points).slice(0,9)}
@@ -124,7 +124,7 @@
         page('end');u.idle=0
     }
     function broadcastRush(final){
-        if(!relay||u.replay)return
+        if(!relay||u.replay||u.rush.practice)return
         relay.postMessage({rush:true,final,paused:u.paused,ring:Math.min(9,u.grid.n+1),
             scores:u.grid.pilots.map(p=>({name:p.name,points:p.bank,load:p.load})),
             table:u.crownTable})
@@ -150,7 +150,13 @@
 
     function play(replay = false) {
         if (['raid','bot'].includes(u.mode)){
-            if(!replay)u.rush=Crown.create(rnd(),u.names,u.mode==='bot')
+            if(!replay){
+                u.rush=Crown.create(rnd(),u.names,u.mode==='bot')
+                if(u.practice&&u.rush.cpu){
+                    u.rush.practice=true
+                    relay?.postMessage(null)
+                }
+            }
             u.grid=Crown.state(u.rush,0)
             u.crownTable=dailyCrown()
         } else if (!replay) u.run = F.create(token(), u.mode === 'echo' ? u.ghost.seed : rnd(), u.names.slice(0, u.mode === 'duel' ? 2 : 1))
@@ -259,7 +265,7 @@
             case 'duel':
             case 'echo':
                 if (key === 'echo' && !u.ghost) return
-                u.mode = key;
+                u.practice=false;u.mode = key;
                 page('setup');
                 break
             case 'pause':
@@ -267,6 +273,12 @@
                 break
             case 'resume':
                 resume();
+                break
+            case 'coach':
+                if(u.page==='setup'&&u.mode==='bot'){u.practice=true;play()}
+                break
+            case 'graduate':
+                if(u.page==='end'&&u.rush?.practice){u.practice=false;play()}
                 break
             case 'retry':
             case 'fly':
@@ -338,8 +350,8 @@
             m: 'sound',
             f: 'full'
         })[k]
-        else if (u.page === 'setup') id = ({' ': 'fly', enter: 'fly', a: 'name0', j: 'name1'})[k]
-        else if (u.page === 'end') id = ({' ': 'retry', enter: 'retry', r: 'watch', n: 'menu'})[k]
+        else if (u.page === 'setup') id = ({' ': 'fly', enter: 'fly', t:'coach', a: 'name0', j: 'name1'})[k]
+        else if (u.page === 'end') id = ({' ': 'retry', enter: 'retry', r: 'watch', t:'graduate', n: 'menu'})[k]
         else if (u.page === 'play') {
             if (k === 'p' || (k === ' ' && u.paused)) id = u.paused ? 'resume' : 'pause'
             else {
@@ -405,7 +417,7 @@
         }
         ann.textContent = ({
             home: 'Flash Nine. Press 3 to race the CPU or 4 for a crown duel. Press 1 for classic solo or 2 for a classic duel.',
-            setup: 'Press space to launch. A S D and J K L.',
+            setup: u.mode==='bot'?'Space to race. T for unranked practice. Steer with A S D.':'Press space to launch. A S D and J K L.',
             play: u.paused ? 'Paused. Press P to resume.' : u.rush?'Steer into a crown alone or bank at the cyan diamond.':'Tap the gold lane when the two rings meet.',
             end: u.rush ? 'Crown Run complete. '+u.grid.pilots.map(p=>p.name+' '+p.bank).join(', ') : 'Flight complete. ' + u.run?.players.map((p, i) => p.name + ' ' + F.result(u.run, i).points).join(', '),
             board: 'Daily leaderboard'

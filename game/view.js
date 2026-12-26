@@ -213,7 +213,8 @@
             title(x+97,646,cpu&&j?'CPU RIVAL':keys[j].join('   '),30,colors[j])
             if(!cpu||!j)ctl('name'+j,x-65,643,142,ui.names[j]+' ›',false,59,27)
         }
-        ctl('fly',800,758,465,'FLY   /   SPACE',true,89,35)
+        if(cpu)ctl('coach',526,758,480,'T   /   PRACTICE',false,89,32)
+        ctl('fly',cpu?1074:800,758,465,'FLY   /   SPACE',true,89,35)
         ctl('back',800,852,200,'BACK',false,48,21)
     }
     function chase(){
@@ -284,7 +285,7 @@
                 title(x,184,hit.what+'   '+(hit.amount>0?'+':'')+hit.amount,31,h,'center',900,true)
             }
         }
-        title(787,43,ui.replay?'REPLAY':['WINDWARD','SUNSET','NIGHTFALL'][phase],24,pale)
+        title(787,43,ui.replay?'REPLAY':ui.rush.practice?'PRACTICE':['WINDWARD','SUNSET','NIGHTFALL'][phase],24,pale)
         title(786,94,n===9?'FINISH':pad(n+1)+'   /   09',43,white,'center',900,true,4)
         ctl('pause',991,62,79,'Ⅱ',false,58,26)
         box(606,140,388,19,ink,9)
@@ -307,6 +308,15 @@
         }
         box(0,752,1600,148,'#01132bd9')
         for(let j=0;j<2;j++){
+            if(j&&ui.rush.cpu&&ui.rush.practice&&n<9){
+                const locked=ms>=Crown.lock(ui.rush,n),risk=spots[j].lane===g.crown
+                const lane=risk?g.safe:g.crown,bank=pilots[0].load+100
+                const ready=locked&&active(0)&&spots[0].lane===lane
+                const hint=!locked?'SHOW GOLD • WATCH THE CPU':n>=6?'YOUR CALL':(ready?'HOLD ':'PRESS ')+keys[0][lane]+(risk?'  /  BANK '+bank:'  /  TAKE GOLD')
+                title(1175,798,!locked?'CPU IS WATCHING':'LOCKED  /  '+['LEFT','CENTER','RIGHT'][spots[j].lane],30,colors[1])
+                title(1175,849,hint,32,locked&&n<6?(risk?mint:gold):white)
+                break
+            }
             if(j&&ui.rush.cpu){title(1200,821,ms<Crown.lock(ui.rush,n)?'CPU  /  WATCHING':'LOCKED  /  '+['LEFT','CENTER','RIGHT'][spots[j].lane],34,colors[1]);break}
             for(let l=0;l<3;l++){
                 const x=411+778*j+(l-1)*240,k=kind(l),h=hues[k],lit=active(j)&&spots[j].lane===l
@@ -336,10 +346,14 @@
             })
             title(x,566,p.crowns+' CROWNS     /     '+p.max+' IN A ROW     /     '+p.loss+' LOST',23,pale)
         })
-        title(800,661,ui.replay?'REPLAY    /    UNRANKED':'DAILY BEST   /   '+(ui.crownTable?.scores[0]?.points??0)+'     •     PRESS R TO WATCH THE ROUTES',24,white)
+        title(800,661,ui.rush.practice?'PRACTICE    /    UNRANKED    •    R TO REPLAY':ui.replay?'REPLAY    /    UNRANKED':'DAILY BEST   /   '+(ui.crownTable?.scores[0]?.points??0)+'     •     PRESS R TO WATCH THE ROUTES',24,white)
         ctl('retry',437,763,344,'REMATCH',true)
-        ctl('watch',800,763,311,'REPLAY')
-        ctl('menu',1163,763,344,'NEW PILOTS')
+        if(ui.rush.practice)ctl('graduate',800,763,311,'T  /  RACE CPU',true,75,26)
+        else ctl('watch',800,763,311,'REPLAY')
+        if(ui.rush.practice){
+            ctl('watch',1100,763,238,'REPLAY',false,75,24)
+            ctl('menu',1360,763,226,'HOME',false,75,24)
+        }else ctl('menu',1163,763,344,'NEW PILOTS')
         title(800,859,'RESET IN '+Math.ceil((15000-ui.idle)/1000)+'s    /    CROWN RUN',22,pale)
     }
     function chip(x, y, label, color) {
