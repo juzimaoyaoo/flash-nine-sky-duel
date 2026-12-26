@@ -36,3 +36,7 @@ For formatting the bundled formatter was run with `-allowDefaults -r -m '*.js,*.
 * Twelve simulated UI groups cover simultaneous touches, key repeats, replay isolation, focus changes, quota failures, handoff and screen updates. Re-entering a suspended tab used to pause it again on its first visible frame. Resume now resets the last-frame timestamp.
 
 These are local software tests. No live audience trial or measured improvement in booth throughput is claimed.
+
+## The second design pass
+
+Codex helped replace the single timing decision with a second game about bluffing. A pilot can change lanes freely, but the two lanes are resolved together at each deadline. A deterministic simulation compares five fixed policies on the same 1,024 courses per policy. A first rival punished even a late read too often. The current rival visibly commits and allows a short counter. These are scripted experiments, with no claim of human playtest results. The classic server still validates classic scores only.

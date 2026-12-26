@@ -116,3 +116,99 @@
     if (typeof module !== 'undefined') module.exports = api
     globalThis.Flight = api
 })()
+
+// Crown Run. The replay is an ordered list of steering commands per pilot.
+// Both choices settle together. A pilot may bluff until the gate closes.
+;(function () {
+    const ends = [3350,5980,8440,10740,12900,14940,16880,18720,20460]
+    const total = ends[8]+1050
+    function circuit(seed) {
+        let state=seed>>>0,prev=-1
+        const next=()=>((state=(Math.imul(state,1664525)+1013904223)>>>0)>>>9)
+        return ends.map((end,i)=>{
+            let crown=next()%3
+            if(crown===prev)crown=(crown+1+next()%2)%3
+            prev=crown
+            const safe=(crown+1+next()%2)%3
+            return {crown,safe,storm:3-crown-safe,end,start:i?ends[i-1]:0}
+        })
+    }
+    function create(seed,names,cpu) {
+        return {seed,names:[names[0],cpu?'CPU':names[1]],cpu,route:circuit(seed),moves:[[],[]]}
+    }
+    function steer(run,ms,side,lane) {
+        if(![0,1].includes(side)||![0,1,2].includes(lane)||!Number.isFinite(ms)||ms<0||ms>=ends[8])return false
+        const a=run.moves[side],last=a.at(-1)
+        if(last&&(last[1]===lane||ms<last[0]))return false
+        a.push([Math.floor(ms),lane])
+        return true
+    }
+    function position(run,s,time) {
+        const a=run.moves[s]
+        let lane=s*2,x=lane,from=lane,at=-999
+        const blend=t=>1-Math.pow(Math.max(0,1-(t-at)/220),3)
+        for(const [ms,l] of a){
+            if(ms>time)break
+            from=from+(lane-from)*blend(ms)
+            lane=l;at=ms
+        }
+        x=from+(lane-from)*blend(time)
+        return {x,lane,bank:(lane-from)*Math.sin(Math.min(1,(time-at)/220)*Math.PI)*.54}
+    }
+    function state(run,time) {
+        const pilots=run.names.map(name=>({name,bank:0,load:0,chain:0,max:0,crowns:0,loss:0}))
+        let log=[]
+        for(let g of run.route){
+            if(time<g.end)break
+            const lanes=[0,1].map(j=>run.moves[j][0]?.[0]<g.end?position(run,j,g.end-1).lane:-1)
+            const crash=lanes.every(l=>l===g.crown)
+            log.push(pilots.map((p,j)=>{
+                const l=lanes[j],before=p.bank,load=p.load
+                let what,amount
+                if(l<0){
+                    what='IDLE';amount=0
+                }else if(l===g.safe){
+                    what='BANK';amount=100+load;p.bank+=amount;p.load=p.chain=0
+                }else if(l===g.crown&&!crash){
+                    what='CROWN';amount=200+Math.min(p.chain,3)*60
+                    p.crowns++;p.chain++;p.max=Math.max(p.chain,p.max);p.load+=amount
+                }else{
+                    what=l===g.storm?'STORM':'CLASH';amount=-load
+                    p.loss+=load;p.load=p.chain=0
+                }
+                if(g.end===ends[8]){p.bank+=p.load;p.load=0}
+                return {what,amount,before,bank:p.bank,load:p.load,lane:l}
+            }))
+        }
+        const n=log.length,g=run.route[Math.min(n,8)]
+        return {pilots,log,n,g,progress:Math.min(1,(time-g.start)/(g.end-g.start)),done:time>=total}
+    }
+    // The rival commits at fixed instants. No access to future commands.
+    const lock=(run,i)=>run.route[Math.min(i,8)].end-260-((Math.imul(run.seed^(i*0x9e3779b9),0x45d9f3b)>>>9)%510)
+    function rival(run,now) {
+        if(!run.cpu)return
+        run.decided??=0
+        while(run.decided<9){
+            const i=run.decided,g=run.route[i]
+            // One observable decision per gate. A rival can be baited, never reads future commands.
+            const salt=Math.imul(run.seed^(i*0x9e3779b9),0x45d9f3b)>>>0
+            const at=lock(run,i)
+            if(now<at)break
+            const {pilots:[a,b]}=state(run,at)
+            const bluff=(salt>>>2)%10
+            const seesCrown=run.moves[0][0]?.[0]<=at&&position(run,0,at).lane===g.crown
+            const behind=a.bank+a.load-b.bank-b.load
+            const protect=b.load>=460 && (behind<=0||bluff<4)
+            const challenge=seesCrown && (a.load>b.load+120 || (b.load===0 && bluff<5))
+            let bank=protect||seesCrown&&!challenge
+            if(i<3&&bluff<3)bank=true
+            if(i===8){
+                if(behind<0)bank=behind<=-380||seesCrown&&b.load>0
+                else if(behind>0)bank=false
+            }
+            steer(run,at,1,bank?g.safe:g.crown)
+            run.decided++
+        }
+    }
+    globalThis.Crown={lock,create,state,steer,position,circuit,rival,ends,total}
+})()

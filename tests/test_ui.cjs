@@ -255,6 +255,38 @@ function score(s, duel = false) {
 
 const tests = []
 const check = (name, f) => tests.push([name, f])
+for (const mode of ['bot','raid']) check('Crown '+mode+' steering, bank, pause, replay, podium, rematch and classic reset',()=>{
+    const s=sim()
+    s.start(mode)
+    const r=s.u.rush
+    s.to(150)
+    s.press('p');s.frame()
+    assert(s.u.paused)
+    s.press('p');s.frame()
+    for(const g of r.route){
+        s.to(g.end-900)
+        s.tap((mode==='bot'?'lane':'hit0')+g.safe)
+        s.tap('hit0'+g.crown)
+        s.tap('hit0'+g.safe)
+        if(mode==='raid')s.tap('hit1'+g.crown)
+    }
+    s.to(21600)
+    assert.equal(s.u.page,'end')
+    assert.equal(s.u.grid.pilots[0].bank,900)
+    assert.equal(s.u.crownTable.scores.length,mode==='bot'?1:2)
+    const orig=copy(s.u.grid)
+    s.press('r');s.frame()
+    s.to(2000);s.press('d');s.to(21600)
+    assert.deepEqual(copy(s.u.grid),orig)
+    assert.equal(s.u.crownTable.scores.length,mode==='bot'?1:2)
+    s.tap('retry');s.frame()
+    assert(!s.u.rush.moves[0].length)
+    s.to(21600)
+    assert.equal(s.u.grid.pilots[0].bank,0)
+    s.tap('menu');s.frame()
+    s.start('solo');score(s)
+    assert.equal(s.count(),1)
+})
 check('solo: actual gate targets, arrows, bottom buttons, repeat rejection and local top score', () => {
     const s = sim()
     assert.equal(s.u.page, 'home');

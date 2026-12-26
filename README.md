@@ -1,12 +1,22 @@
 # Flash Nine · Sky Duel
 
-**One keyboard. Two pilots. Nine decisions in 18.9 seconds.**
+**One keyboard. Two pilots. A shared crown. How much would you risk to make your opponent blink?**
 
 [Play](https://juzimaoyaoo.github.io/flash-nine-sky-duel/game/) · [Open the second screen](https://juzimaoyaoo.github.io/flash-nine-sky-duel/game/board.html) · [Run an offline booth](BOOTH.md) · [Development notes](AI_SHOWCASE.md)
 
 ![Two original jets face the nine-ring challenge](media/launch.jpg)
 
-## A handoff that leaves a rival
+## Crown Run · 21.51 seconds
+
+Press **3** for a rival or **4** for two humans. Press Space. Steer with **A S D** and **J K L** or use the two color-coded touch panels.
+
+![A close pass over the islands](media/crown.jpg)
+
+Try a bluff. Show gold, then peel off to mint before impact. A lone crown pays 200 cargo, then 260, 320 and up to 380 each. Two pilots in gold wipe out both loads. The storm wipes yours. Mint locks in your cargo plus 100 even if both pilots land there. Banked points are safe. At the ninth gate all surviving cargo banks automatically. The high bank wins. No steering means no points until you join.
+
+The CPU commits once per gate, 260–769 ms before impact. Look for LOCKED. It uses only the steering history available at that instant. Replay shows both paths, including feints. Press B from home for the daily standings. The two modes keep separate scores. Crown Run uses a browser-local top nine for human pilots and a live second window. Classic also supports a Python-validated leaderboard and the departing winner's ghost.
+
+## Classic · A handoff that leaves a rival in 18.9 seconds
 
 Two visitors pick callsigns, then fly the same course. A gold ring appears in one of three lanes. Press once to bank 100 points, or wait until the shrinking white ring meets gold for 300. A wrong or early press locks that gate. The nine windows shorten as you fly.
 
@@ -14,7 +24,7 @@ One visitor on their own? Choose **Race last flight** after a handoff. The outgo
 
 | What to do | Controls |
 | --- | --- |
-| Choose a mode | 1 solo, 2 duel, E for the previous flight after a handoff |
+| Choose a mode | 3 Crown CPU, 4 Crown duel, 1 classic solo, 2 classic duel, E for the previous flight after a handoff |
 | Change callsigns and start | Click a name or press A or J. Space launches. |
 | Pick a lane | A S D for blue and J K L for orange. Tap the colored controls on touch screens. Solo also accepts left, down, right or a tap on a ring. |
 | Pause or resume | P or the pause control. Losing focus pauses play. |
@@ -40,6 +50,7 @@ Use Python 3.10+ and Node.js 20+ on PATH. No npm or pip packages are required. F
 python3 -B -m unittest discover -s tests -v
 node tests/test_ui.cjs
 node tests/test_board.cjs
+node tests/test_crown.cjs
 ```
 
 The Python suite covers database transactions, retries, date changes, local file serving and 1,280 JavaScript flight vectors. The UI suite runs the game and input handlers with a simulated clock and inert drawing operations. It cannot measure screen latency. For an independent check, play a duel, replay it, press N, race the winner, then look for two flights and three scores on an empty board.

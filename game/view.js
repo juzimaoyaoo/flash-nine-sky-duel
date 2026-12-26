@@ -159,24 +159,189 @@
         logo(800, 229, .93)
         wing(c, 358 + 13 * sin(t * 1.8), 455 + 13 * sin(t * 2), 1.55, .33 + .12 * sin(t), 0, t, .52)
         wing(c, 1242 + 13 * cos(t * 1.8), 455 + 13 * cos(t * 2), 1.55, -.33 + .12 * sin(t), 1, t, .52)
-        title(800, 372, 'Tap the gold lane.', 47, white, 'center', 900, true, 7)
-        title(800, 425, 'One shot. When the rings meet, score 300.', 28, pale, 'center', 700, false, 6)
-        const p = (t / 2.35) % 1
-        for (let i = 0; i < 3; i++) {
-            const a = 665 + 135 * i;
-            arc(a, 532, 45, '#061732ee', i === 1 ? gold : '#629ac8', 4)
-            if (i === 1) {
-                arc(a, 532, 46 + (1 - p) * 35, null, '#fffed8', 4);
-                mark(a, 532, 22, gold)
-            } else title(a, 534, String(i + 1), 27, teal)
-        }
-        ctl('solo', 596, 692, 372, 'SOLO    /    1P', true, 91, 34)
-        ctl('duel', 1004, 692, 372, 'DUEL    /    2P', false, 91, 34)
-        if (ui.ghost) ctl('echo', 800, 798, 376, 'RACE LAST FLIGHT', false, 60, 23)
-        title(800, ui.ghost ? 862 : 806, '9 RINGS     /     ' + round(F.duration / 1000) + ' SECONDS     /     KEYBOARD OR TOUCH', 21, pale)
-        if (!ui.ghost) title(800, 858, 'PRESS 1 FOR SOLO OR 2 FOR DUEL', 19, '#90bedf')
+        title(800,373,'One crown. Two pilots.',46,white,'center',900,true,7)
+        title(800,434,'Take it alone or lose your cargo.',31,pale,'center',800,false,5)
+        seal(0,800,532,.94)
+        ctl('bot',590,670,388,'3   /   VS CPU',true,93,36)
+        ctl('raid',1010,670,388,'4   /   VS FRIEND',true,93,33)
+        ctl('solo',ui.ghost?415:618,804,342,'1   /   CLASSIC SOLO',false,68,24)
+        ctl('duel',ui.ghost?790:982,804,342,'2   /   CLASSIC DUEL',false,68,24)
+        if(ui.ghost)ctl('echo',1170,804,345,'RACE LAST FLIGHT',false,68,22)
+        title(800,870,'KEYBOARD OR TOUCH     /     9 GATES     /     UNDER 22 SECONDS',18,pale)
     }
 
+    const mint='#54ffdc',rose='#ff6389',hues=[gold,mint,rose]
+    function seal(kind,x,y,s){
+        place(x,y,s,()=>{
+            const h=hues[kind]
+            arc(0,0,61,'#041637ef',ink,15)
+            arc(0,0,62,null,h,6)
+            arc(0,0,52,null,h+'70',2)
+            for(let i=0;i<3;i++){
+                const a=i*TAU/3+t*1.8
+                arc(0,0,72,null,h,4,a,a+.85)
+            }
+            if(kind===0){
+                poly([-42,-22,-18,-7,0,-36,18,-7,42,-22,32,18,-32,18],grad(-32,56,'#fffbb7',gold,'#ff9b16'))
+                line(-29,27,29,27,white,6);mark(0,1,11,ink)
+                for(let [a,b] of [[-42,-22],[0,-36],[42,-22]])arc(a,b,5,white)
+            }else if(kind===1){
+                poly([0,-41,38,0,0,41,-38,0],mint)
+                poly([0,-21,17,0,0,21,-17,0],ink)
+                mark(0,0,11,white)
+            }else{
+                poly([10,-42,-26,5,-4,5,-12,42,27,-8,5,-8,18,-42],rose)
+                for(let i of [-1,1])line(i*30,-19,i*35,-26,white,3)
+            }
+        })
+    }
+    function crownSetup(){
+        box(0,0,1600,900,'#030e2e77');header();utility()
+        title(800,145,'CROWN RUN',81,gold,'center',900,true,10)
+        title(800,222,'Steer until the gate closes. Chain crowns for bigger rewards. Highest bank wins.',29,white)
+        for(let i=0;i<3;i++){
+            const x=326+474*i
+            box(x-215,274,430,302,'#041838ed',24,hues[i],3)
+            seal(i,x,371,.96)
+            title(x,472,['TAKE THE CROWN','BANK +100','STORM'][i],34,hues[i],'center',900,true)
+            title(x,528,['Alone +200. Clash loses cargo.','Save all cargo. Safe for two.','Lose unbanked cargo.'][i],25,white)
+        }
+        const cpu=ui.mode==='bot'
+        for(let j=0;j<2;j++){
+            const x=j?1110:490
+            wing(c,x-203,641,.58,0,j,t,.1)
+            title(x+97,646,cpu&&j?'CPU RIVAL':keys[j].join('   '),30,colors[j])
+            if(!cpu||!j)ctl('name'+j,x-65,643,142,ui.names[j]+' ›',false,59,27)
+        }
+        ctl('fly',800,758,465,'FLY   /   SPACE',true,89,35)
+        ctl('back',800,852,200,'BACK',false,48,21)
+    }
+    function chase(){
+        const a=ui.grid,ms=ui.elapsed,{g,n,pilots,log}=a,q=a.progress
+        const dt=n?ms-Crown.ends[n-1]:9999
+        const spots=[0,1].map(j=>Crown.position(ui.rush,j,ms))
+        const phase=Math.floor(Math.min(8,n)/3)
+        const tint=['#1294d5','#f45868','#824ee5'][phase]
+        const kind=l=>l===g.crown?0:l===g.safe?1:2
+        const X=(l,d)=>800+(l-1)*422*d+84*sin(ms*.0011)*(1-d)
+        const Y=d=>195+391*d
+        // Forward perspective: equal world distance steps project along the flight path.
+        box(0,0,1600,900,grad(0,900,tint+'30',tint+'55','#02112cf5'))
+        const scale=z=>1/(1+z*1.75)
+        const travel=ms/1400+Math.pow(ms/22000,2)
+        for(let j=0;j<3;j++){
+            const k=kind(j)
+            poly([X(j-.485,.11),Y(.11),X(j+.485,.11),Y(.11),X(j+.485,1.9),Y(1.9),X(j-.485,1.9),Y(1.9)],grad(220,620,'#04163600','#072755a8',hues[k]+'45'))
+        }
+        for(let l of [-.5,.5,1.5,2.5]){
+            line(X(l,.13),Y(.13),X(l,2),Y(2),'#bdefff54',3)
+            for(let k=0;k<20;k++){
+                const z=(k-travel%1)*.3,d=scale(z),b=scale(z+.082)
+                if(d>1.75)continue
+                line(X(l,d),Y(d),X(l,b),Y(b),white,Math.max(.5,6*d))
+                if((l<0||l>2)&&k%2===0) {
+                    const x=X(l,d),y=Y(d)
+                    line(x,y,x,y-d*145,ink,15*d);line(x,y,x,y-145*d,teal,5*d)
+                    mark(x,y-145*d,d*15,white)
+                }
+            }
+        }
+        for(let j=0;j<43;j++){
+            let r=((j*.618+travel*.96)%1),d=.18+r*r*1.3
+            let x=800+(j%2?1:-1)*(515+sin(8*j)*262)*d,y=222+(176+(j*73)%458)*d
+            line(x,y,x+(x-800)*r*.16,y+(y-222)*r*.16,'#edfeff55',d*2.5)
+        }
+        box(0,0,1600,226,grad(0,226,'#011027f7','#041739bb','#05173600'))
+        let d=scale((1-q)*.88)
+        if(n<9){
+            for(let j=0;j<3;j++){
+                const k=kind(j),x=X(j,d),y=Y(d)
+                line(x,y,X(j,1.07),Y(1.07),hues[k]+'77',5)
+                save(()=>{c.translate(x,y);c.scale(d,d)
+                    arc(0,0,154,null,'#061938bb',22)
+                    arc(0,0,154,null,hues[k],10)
+                    for(let h=0;h<12;h++){
+                        arc(0,0,166,null,white,5,h*PI/6,h*PI/6+.14)
+                    }
+                })
+                seal(k,x,y,.63+.40*d)
+                const yy=y-100*d-35
+                bar(x,yy,159,42,ink,hues[k],10)
+                title(x,yy+1,['CROWN','BANK','STORM'][k],23,hues[k])
+                if(ui.rush.cpu)button('lane'+j,X(j,d),Y(d),400*d,380*d,'Steer '+(j+1))
+            }
+        }
+        for(let j=0;j<2;j++){
+            const p=pilots[j],col=colors[j],x=j?1305:295
+            bar(x,79,539,130,'#031536ee',col,24)
+            title(x-207,59,p.name,35,col,'left',900,true)
+            title(x+197,57,p.bank+' PTS',43,white,'right',900,true)
+            title(x-204,111,p.load?'AT RISK   +'+p.load:'CARGO   0',24,p.load?gold:pale,'left')
+            title(x+195,111,'NEXT   +'+(200+min(p.chain,3)*60),23,gold,'right')
+            if(dt<855){
+                let hit=log[n-1][j],h=hit.amount<0||['STORM','CLASH'].includes(hit.what)?rose:hit.what==='BANK'?mint:gold
+                bar(x,184,376,53,ink,h)
+                title(x,184,hit.what+'   '+(hit.amount>0?'+':'')+hit.amount,31,h,'center',900,true)
+            }
+        }
+        title(787,43,ui.replay?'REPLAY':['WINDWARD','SUNSET','NIGHTFALL'][phase],24,pale)
+        title(786,94,n===9?'FINISH':pad(n+1)+'   /   09',43,white,'center',900,true,4)
+        ctl('pause',991,62,79,'Ⅱ',false,58,26)
+        box(606,140,388,19,ink,9)
+        box(610,144,380*max(.01,1-q),11,q>.76?rose:gold,5)
+        const active=j=>ui.rush.moves[j][0]?.[0]<=ms
+        const contested=spots.every((p,j)=>active(j)&&p.lane===g.crown)
+        const label=n===9?'CARGO BANKED':contested?'CLASH!  SWITCH LANE':n===8?'FINAL • AUTO BANK':!active(0)||!ui.rush.cpu&&!active(1)?'STEER TO JOIN':(Math.max(0,g.end-ms)/1000).toFixed(1)+' s'
+        title(800,196,label,26,contested?rose:white,'center',900,true,7)
+        for(let j=0;j<2;j++){
+            let p=spots[j],x=X(p.x,1)+(j?71:-71),y=613+7*sin(t*4+j*3)
+            const h=n&&log[n-1][j],hit=n&&dt<510
+            if(hit){
+                burst(x,y,dt/1000,h.what==='CROWN'?gold:h.what==='BANK'?mint:rose)
+                if(h.what==='CLASH'||h.what==='STORM')x+=sin(dt*.049)*19*(1-dt/510)
+            }
+            for(let i of [-1,1])line(x+i*36,y+10,x+i*24-p.bank*230,895,colors[j]+'77',12)
+            const power=hit&&h.amount>0
+            wing(c,x,y,power?1.17:1.02,p.bank,j,t,power?1:.68)
+            bar(x,716,114,39,ink,colors[j],9);title(x,717,active(j)?pilots[j].name:j?'J K L':'A S D',23,colors[j])
+        }
+        box(0,752,1600,148,'#01132bd9')
+        for(let j=0;j<2;j++){
+            if(j&&ui.rush.cpu){title(1200,821,ms<Crown.lock(ui.rush,n)?'CPU  /  WATCHING':'LOCKED  /  '+['LEFT','CENTER','RIGHT'][spots[j].lane],34,colors[1]);break}
+            for(let l=0;l<3;l++){
+                const x=411+778*j+(l-1)*240,k=kind(l),h=hues[k],lit=active(j)&&spots[j].lane===l
+                bar(x,823,225,104,lit?colors[j]:ink,lit?white:colors[j])
+                title(x-50,822,keys[j][l],42,lit?ink:white)
+                seal(k,x+43,823,.46)
+                button('hit'+j+l,x,823,226,108,'Pilot '+(j+1)+' '+keys[j][l])
+            }
+        }
+    }
+    function raceEnd(){
+        const {pilots,log}=ui.grid
+        const diff=pilots[0].bank-pilots[1].bank
+        box(0,0,1600,900,'#041633ac')
+        title(800,110,diff?pilots[diff>0?0:1].name+' WINS BY '+Math.abs(diff):'DEAD HEAT',75,gold,'center',900,true,11)
+        title(800,200,'CROWN RUN    /    FINAL CARGO BANKED',25,pale)
+        pilots.forEach((p,j)=>{
+            const x=434+732*j,h=colors[j]
+            box(x-333,249,666,360,'#061834f2',24,h,4)
+            wing(c,x-212,372,1,0,j,t,.18)
+            title(x+78,308,p.name,36,h)
+            title(x+78,389,p.bank+' PTS',68,white,'center',900,true)
+            log.forEach((row,i)=>{
+                const at=x+(i-4)*68,w=row[j].what
+                if(w==='IDLE'||w==='CLASH')title(at,493,w==='IDLE'?'–':'×',50,w==='IDLE'?pale:rose)
+                else seal(w==='CROWN'?0:w==='BANK'?1:2,at,493,.4)
+            })
+            title(x,566,p.crowns+' CROWNS     /     '+p.max+' IN A ROW     /     '+p.loss+' LOST',23,pale)
+        })
+        title(800,661,ui.replay?'REPLAY    /    UNRANKED':'DAILY BEST   /   '+(ui.crownTable?.scores[0]?.points??0)+'     •     PRESS R TO WATCH THE ROUTES',24,white)
+        ctl('retry',437,763,344,'REMATCH',true)
+        ctl('watch',800,763,311,'REPLAY')
+        ctl('menu',1163,763,344,'NEW PILOTS')
+        title(800,859,'RESET IN '+Math.ceil((15000-ui.idle)/1000)+'s    /    CROWN RUN',22,pale)
+    }
     function chip(x, y, label, color) {
         bar(x, y, 147, 53, ink, color);
         title(x, y + 1, label, 26, color)
@@ -360,6 +525,36 @@
     }
 
     function board() {
+        if(!ui.live&&ui.crownBoard){
+            box(165,38,1270,830,'#041738ee',32,teal,3)
+            title(800,125,'CROWN RUN   /   TODAY',60,gold,'center',900,true)
+            title(800,196,'HUMAN PILOTS     •     BEST NINE ON THIS DEVICE',24,pale)
+            for(let i=0;i<9;i++){
+                const p=ui.crownTable.scores[i],y=272+57*i
+                bar(800,y,1040,49,i?'#143459':'#60492a',i?slate:gold)
+                title(370,y,pad(i+1),24,pale)
+                title(800,y,p?.name??'—',30,i?white:gold)
+                title(1220,y,p?p.points+' PTS':'—',26,white,'right')
+            }
+            ctl('swap',800,814,313,'CLASSIC BOARD',false,51,21)
+            ctl('back',1328,814,132,'HOME',false,49,20)
+            return
+        }
+        if(ui.live?.rush){
+            const m=ui.live
+            box(130,60,1340,780,'#041738e8',30,teal)
+            title(800,147,'CROWN RUN     /     '+(m.final?'FINISH':m.paused?'PAUSED':'GATE '+m.ring+' / 9'),52,gold,'center',900,true)
+            m.scores.forEach((p,j)=>{
+                const x=464+j*672
+                wing(c,x-180,336,1.15,0,j,t,.25)
+                title(x+77,260,p.name,44,colors[j])
+                title(x+77,351,p.points,91,white)
+                title(x+77,440,p.load+' AT RISK',29,gold)
+            })
+            title(800,540,'CROWN RUN    /    DAILY PODIUM',28,teal)
+            ;(m.table?.scores||[]).slice(0,3).forEach((p,i)=>title(800,607+i*71,pad(i+1)+'      '+p.name+'      '+p.points+' PTS',38,i?white:gold))
+            return
+        }
         box(0, 0, 1600, 900, '#04153166')
         box(165, 38, 1270, 830, '#051737ec', 32, '#72d6f366')
         logo(800, 122, .54)
@@ -381,7 +576,8 @@
         title(1211, 825, ui.note, 19, teal, 'right')
         ctl('back', 1328, 824, 132, 'HOME', false, 49, 20)
         const lead = ui.table.scores[0]
-        if (!lead) title(800, 824, 'FIRST FLIGHT SETS THE PACE', 21, white)
+        if(!air)ctl('swap',800,824,316,'CROWN BOARD',false,49,20)
+        else if (!lead) title(800, 824, 'FIRST FLIGHT SETS THE PACE', 21, white)
         else if (air) {
             const gap = lead.points - max(...air.scores.map(p => p.points))
             const msg = air.final ? 'TARGET   /   ' + lead.points + ' PTS' : gap > 0 ? gap + ' TO MATCH THE LEADER' : gap < 0 ? 'A NEW HIGH IN SIGHT' : 'LEVEL WITH THE LEADER'
@@ -403,11 +599,11 @@
                 menu();
                 break
             case 'setup':
-                setup();
+                if(['bot','raid'].includes(ui.mode)) crownSetup();else setup();
                 break
             case 'play':
-                flight()
-                if (ui.replay) {
+                if(ui.rush)chase();else flight()
+                if (ui.replay&&!ui.rush) {
                     bar(609, 57, 128, 47, ink, gold);
                     title(609, 58, 'REPLAY', 21, gold)
                 }
@@ -420,7 +616,7 @@
                 }
                 break
             case 'end':
-                finish();
+                if(ui.rush)raceEnd();else finish();
                 break
             case 'board':
                 board();

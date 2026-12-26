@@ -34,7 +34,12 @@
         let v = read('scores');
         return v?.day === F.day() && Array.isArray(v.scores) ? v : F.empty()
     }
+    const dailyCrown=()=>{
+        const board=read('crown'),day=F.day()
+        return board?.day===day&&Array.isArray(board.scores)?board:{day,scores:[]}
+    }
     const u = {
+        crownTable:dailyCrown(),crownBoard:!!dailyCrown().scores.length,
         page: location.hash === '#board' ? 'board' : 'home',
         names: ['ICE', 'JET'],
         mode: 'solo',
@@ -57,6 +62,8 @@
             relay.onmessage = ({data: msg}) => {
                 if (u.page !== 'board') return
                 u.live = msg;
+                if(msg)u.crownBoard=!!msg.rush
+                if(msg?.rush&&msg.table)u.crownTable=msg.table
                 expires = performance.now() + (msg?.final ? 5200 : 1750);
                 dirty = true
             }
@@ -106,7 +113,24 @@
         dirty = true
     }
 
+    function closeCrown(){
+        if (!u.replay && u.rush.moves[0].length + (u.rush.cpu ? 0 : u.rush.moves[1].length)) {
+            const {day,scores:old}=dailyCrown()
+            const scores=u.grid.pilots.slice(0,u.rush.cpu?1:2).filter((_,j)=>u.rush.moves[j].length).map(p=>({name:p.name,points:p.bank}))
+            u.crownTable={day,scores:old.concat(scores).sort((a,b)=>b.points-a.points).slice(0,9)}
+            write('crown',u.crownTable)
+        }
+        if(!u.replay)broadcastRush(true)
+        page('end');u.idle=0
+    }
+    function broadcastRush(final){
+        if(!relay||u.replay)return
+        relay.postMessage({rush:true,final,paused:u.paused,ring:Math.min(9,u.grid.n+1),
+            scores:u.grid.pilots.map(p=>({name:p.name,points:p.bank,load:p.load})),
+            table:u.crownTable})
+    }
     function home() {
+        u.rush=null;u.grid=null
         if (u.page === 'play' && !u.replay) relay?.postMessage(null)
         u.live = null;
         u.paused = false;
@@ -125,7 +149,12 @@
     }
 
     function play(replay = false) {
-        if (!replay) u.run = F.create(token(), u.mode === 'echo' ? u.ghost.seed : rnd(), u.names.slice(0, u.mode === 'duel' ? 2 : 1))
+        if (['raid','bot'].includes(u.mode)){
+            if(!replay)u.rush=Crown.create(rnd(),u.names,u.mode==='bot')
+            u.grid=Crown.state(u.rush,0)
+            u.crownTable=dailyCrown()
+        } else if (!replay) u.run = F.create(token(), u.mode === 'echo' ? u.ghost.seed : rnd(), u.names.slice(0, u.mode === 'duel' ? 2 : 1))
+        u.crownBoard=!!u.rush
         u.replay = replay;
         u.paused = false;
         u.elapsed = 0;
@@ -198,6 +227,10 @@
     function tap(side, lane, now) {
         if (u.page !== 'play' || u.paused || u.replay) return
         let time = now - start
+        if(u.rush){
+            if(!side||!u.rush.cpu) Crown.steer(u.rush,time,side,lane)
+            return
+        }
         if (!F.take(u.run, time, side, lane)) return
         const {i} = F.status(time)
         const points = F.award(i, F.course(u.run.seed)[i], u.run.players[side].taps[i])[0]
@@ -220,6 +253,8 @@
         if (/^lane[012]$/.test(key) && u.mode !== 'duel') return tap(0, +key[4], now)
         if (/^hit[01][012]$/.test(key)) return tap(+key[3], +key[4], now)
         switch (key) {
+            case 'raid':
+            case 'bot':
             case 'solo':
             case 'duel':
             case 'echo':
@@ -245,7 +280,10 @@
                 write('muted', u.mute);
                 if (!u.mute) fx('pass'); else Object.values(sounds).forEach(a => a.pause());
                 break
+            case 'swap':
+                u.crownBoard=!u.crownBoard;break
             case 'board':
+                u.crownTable=dailyCrown()
                 page('board');
                 void refresh();
                 break
@@ -265,6 +303,7 @@
                 break
             case 'name0':
             case 'name1': {
+                if(key==='name1'&&u.mode==='bot')return
                 let side = +key[4], i = F.names.indexOf(u.names[side])
                 do {
                     i = (i + 1) % F.names.length
@@ -289,6 +328,7 @@
         if (k === 'escape') id = u.page === 'play' ? (u.paused ? 'resume' : 'pause') : 'back'
         else if ((k === 'enter' || k === ' ') && e.target.tagName === 'BUTTON') id = e.target.dataset.id
         else if (u.page === 'home') id = ({
+            '3':'bot','4':'raid',
             '1': 'solo',
             '2': 'duel',
             e: 'echo',
@@ -326,6 +366,7 @@
         if (document.hidden) away()
     })
     addEventListener('storage', e => {
+        if(e.key===cache+'crown'){u.crownTable=dailyCrown();dirty=true}
         if (e.key === cache + 'scores' && u.page === 'board') void refresh()
     })
     document.addEventListener('fullscreenchange', () => {
@@ -363,10 +404,10 @@
             controls.append(b)
         }
         ann.textContent = ({
-            home: 'Flash Nine. Press 1 for solo or 2 for a duel.',
+            home: 'Flash Nine. Press 3 to race the CPU or 4 for a crown duel. Press 1 for classic solo or 2 for a classic duel.',
             setup: 'Press space to launch. A S D and J K L.',
-            play: u.paused ? 'Paused. Press P to resume.' : 'Tap the gold lane when the two rings meet.',
-            end: 'Flight complete. ' + u.run?.players.map((p, i) => p.name + ' ' + F.result(u.run, i).points).join(', '),
+            play: u.paused ? 'Paused. Press P to resume.' : u.rush?'Steer into a crown alone or bank at the cyan diamond.':'Tap the gold lane when the two rings meet.',
+            end: u.rush ? 'Crown Run complete. '+u.grid.pilots.map(p=>p.name+' '+p.bank).join(', ') : 'Flight complete. ' + u.run?.players.map((p, i) => p.name + ' ' + F.result(u.run, i).points).join(', '),
             board: 'Daily leaderboard'
         })[u.page]
     }
@@ -387,6 +428,16 @@
                 return
             }
             u.elapsed = Math.max(u.elapsed, now - start)
+            if(u.rush){
+                if(!u.replay) Crown.rival(u.rush,u.elapsed)
+                const n=u.grid.n
+                u.grid=Crown.state(u.rush,u.elapsed)
+                if(u.grid.n!==n){
+                    const h=u.grid.log.at(-1)[0].what
+                    fx(h==='CROWN'?'perfect':h==='BANK'?'pass':'miss')
+                }
+                if(u.grid.done)closeCrown()
+            }else{
             const st = F.status(u.elapsed), {i, ms} = st
             if (i !== prevRound) {
                 prevRound = i;
@@ -403,14 +454,16 @@
                 })
             }
             if (st.finished) end()
+            }
         }
+        if(u.page==='board'&&u.crownTable.day!==F.day())u.crownTable=dailyCrown()
         if (u.page === 'board' && u.live && now > expires) {
             u.live = null;
             dirty = true
         }
         if (u.page === 'play' && !u.replay && now >= nextUpdate) {
             nextUpdate = now + 120;
-            announce()
+            if(u.rush)broadcastRush(false);else announce()
         }
         if (!dirty && now - prev < (u.page === 'play' && !u.paused ? 0 : u.page === 'board' || u.paused ? 180 : 32)) return
         if (u.page === 'play' && !u.paused && dt < 200 && dt > 3) {

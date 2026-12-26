@@ -1,5 +1,7 @@
 # Flash Nine · Flight desk
 
+Crown Run uses a separate local board in the browser. Press 3 for CPU or 4 for a duel, then Space to launch. Press B at home, then use the board switch to compare results within either mode. The Python storage and score verification instructions below apply to Classic only.
+
 Use one computer and two windows. Pilot names are three-character callsigns. Use invented callsigns such as **JET** and **N09**. The large screen shows today’s nine highest individual scores. One two-player flight counts as one play.
 
 ## Open the booth
