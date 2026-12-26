@@ -145,7 +145,7 @@
     }
     function position(run,s,time) {
         const a=run.moves[s]
-        let lane=s*2,x=lane,from=lane,at=-999
+        let lane=s*2,x,from=lane,at=-999
         const blend=t=>1-Math.pow(Math.max(0,1-(t-at)/220),3)
         for(const [ms,l] of a){
             if(ms>time)break
@@ -213,4 +213,94 @@
         }
     }
     globalThis.Crown={lock,create,state,steer,position,circuit,rival,ends,total}
+})()
+
+// A verified, unranked one-gate remix. No names or raw key timings leave the player.
+// Each character is a choice AT settlement. Editing one steering event directly
+// would also move the aircraft at later gates where it held its lane.
+;(() => {
+    'use strict'
+    function record(run) {
+        const rows=Crown.state(run,Crown.total).log
+        return [0,1].map(j=>rows.map(row=>({
+            CROWN:'G',CLASH:'G',BANK:'B',STORM:'X',IDLE:'-'
+        })[row[j].what]).join(''))
+    }
+
+    // Translate back into the flight engine, so cargo, combos and clashes
+    // are always scored under exactly the same rules as a live race.
+    function score(tape,seed=9) {
+        const run=Crown.create(seed,['BLU','RED'],false)
+        run.route.forEach((g,i)=>{
+            for(let s=0;s<2;s++){
+                const lane={G:g.crown,B:g.safe,X:g.storm}[tape[s][i]]
+                if(lane!==undefined)Crown.steer(run,g.end-420,s,lane)
+            }
+        })
+        const state=Crown.state(run,Crown.total)
+        const totals=state.pilots.map(p=>p.bank)
+        return {rows:state.log,totals,lead:totals[0]-totals[1]}
+    }
+    function replace(tape,i,to){
+        return [tape[0].slice(0,i)+to+tape[0].slice(i+1),tape[1]]
+    }
+    function build(tape,salt=0,source='EXHIBITION'){
+        if(!Array.isArray(tape)||tape.length!==2||!tape.every(a=>typeof a==='string'&&a.length===9&&/^-{0,2}[GBX]+$/.test(a)))return null
+        const original=score(tape,salt)
+        if(!original.lead)return null
+        const side=original.lead>0?1:0
+        const choices=side?[tape[1],tape[0]]:tape.slice()
+        const base=side?score(choices,salt):original
+        const edits=[]
+        for(let i=0;i<9;i++){
+            const from=choices[0][i],opp=choices[1][i]
+            if(from==='-'||opp==='-')continue
+            for(const to of ['G','B']){
+                if(from===to)continue
+                const after=score(replace(choices,i,to),salt)
+                const prev=i?base.rows[i-1]:[{load:0},{load:0}]
+                const kind=to==='B'?'BANK':opp==='G'?'CLASH':'GOLD'
+                edits.push({i,from,to,kind,opp,after,risk:prev.map(p=>p.load),
+                    swing:after.lead-base.lead})
+            }
+        }
+        const wins=edits.filter(e=>e.after.lead>0)
+        const misses=edits.filter(e=>e.after.lead<=0)
+        if(!wins.length||misses.length<2)return null
+        let best=-Infinity,options
+        for(let w of wins)for(let a of misses)for(let b of misses){
+            if(a.i>=b.i||w.i===a.i||w.i===b.i)continue
+            const set=[w,a,b]
+            const unique=new Set(set.map(e=>e.kind)).size
+            const weight=unique*180+Math.min(w.after.lead,300)*.3+
+                set.filter(e=>e.swing>0).length*120+
+                set.filter(e=>e.kind==='CLASH'&&e.risk[1]>0).length*100-
+                set.filter(e=>e.kind==='CLASH'&&!e.risk[1]).length*80+
+                Math.min(200,a.swing+b.swing)*.2
+            if(weight>best){options=set;best=weight}
+        }
+        if(!options)return null
+        options.sort((a,b)=>a.i-b.i)
+        // Position rotates, so a player cannot always win by pressing the same key.
+        const offset=(salt>>>0)%3
+        return {source,side,seed:salt,base,choices,options:options.slice(offset).concat(options.slice(0,offset))}
+    }
+    const demos=[["BGBGGGGBB", "GGGGBBBBG"], ["BGBGGGGBB", "GBBBBGGGG"], ["GBBGGGGBG", "BBGBGBGGG"], ["GBGGBBBBB", "BGGGBGGGB"], ["GBBBBGBGG", "GGBBBBBBG"], ["GGBBBBGGB", "BBBBGGGGB"], ["BBBBGGBBB", "BGGGBBBBG"], ["GGBGGBGBB", "BGGBBBBGG"], ["GBGGGGBBG", "BBBBBGGGB"]]
+    const demo=i=>build(demos[i%demos.length],i)
+    function runway(challenge,pick) {
+        const e=challenge.options[pick]
+        // Preserve the actual course on a booth handoff. Only demo courses use a fixture seed.
+        const route=Crown.circuit(challenge.seed)
+        const gate=route[e.i]
+        const lane=k=>({G:gate.crown,B:gate.safe,X:gate.storm})[k]
+        return {route,rival:lane(e.opp),target:lane(e.to),moves:[[[0,lane(e.from)]],[]]}
+    }
+    function land(p,pick,lane){
+        const e=p.options[pick],g=Crown.circuit(p.seed)[e.i]
+        const to=lane===g.crown?'G':lane===g.safe?'B':'X'
+        const match=to===e.to
+        const after=match?e.after:score(replace(p.choices,e.i,to),p.seed)
+        return {match,after,to,won:match&&after.lead>0}
+    }
+    globalThis.Flip={runway,land,windowMs:chain=>[3200,2400,1600][chain%3],build,score,record,replace,demo,size:demos.length}
 })()

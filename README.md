@@ -1,10 +1,22 @@
 # Flash Nine · Sky Duel
 
-**One keyboard. Two pilots. A shared crown. How much would you risk to make your opponent blink?**
+**Can you win by scoring less? Two fans fly. The next person in line gets one move to change the winner.**
 
 [Play](https://juzimaoyaoo.github.io/flash-nine-sky-duel/game/) · [Open the second screen](https://juzimaoyaoo.github.io/flash-nine-sky-duel/game/board.html) · [Run an offline booth](BOOTH.md) · [Development notes](AI_SHOWCASE.md)
 
 ![Two original jets face the nine-ring challenge](media/launch.jpg)
+
+## Steal the Win · the audience gets a turn
+
+Press **C** on a fresh page. You lost 600 to 1,180. Three cards show what one change would do to both final scores. Which one wins? Call A, S or D, then steer with the same three keys or tap the lane buttons. A ring marks the target. The orange pilot is locked. Press Space after the replay. Try for three wins in a row as your steering window drops from 3.2 to 2.4 to 1.6 seconds.
+
+<details><summary>First puzzle solution</summary>
+
+Pick **S**, then steer **A**. Smash into the other pilot at gate seven. You give up a 100-point deposit. They lose their 460 cargo and the 320 they would have collected. You now win 500 to 400.
+
+</details>
+
+To make a puzzle of your own, finish a Crown Run. Look for **C / Flip This Race**. The game tries one change at a time, keeps the other eight decisions and the entire opponent line, and looks for three different gates with exactly one winning move among the cards. The trailing pilot becomes blue. The same course appears in the steering challenge. If a race cannot produce a puzzle, the game offers a labeled exhibition instead. No remix changes the standings.
 
 ## Crown Run · 21.51 seconds
 
@@ -40,7 +52,7 @@ One visitor on their own? Choose **Race last flight** after a handoff. The outgo
 
 Run `python3 -B booth.py` with Python 3.10+ on the booth computer. No installs beyond the interpreter and a modern browser. Open [play](http://127.0.0.1:8749/) and [the projector](http://127.0.0.1:8749/board.html) in separate windows of the same browser profile. Drag the second window onto the crowd display. Use the exact address above for both. No internet is needed.
 
-The projector shows the current gate, the pilots' scores and the gap to today's high. The browser shares transient scores over BroadcastChannel. The Python desk regenerates the course, checks every tap and atomically stores a ranked result for both players. Replays are watch-only. The desk can recover the board from SQLite after a restart.
+The projector shows the current gate, the pilots' scores and the gap to today's high. The browser shares transient scores and anonymous puzzle states over BroadcastChannel. For Classic, the Python desk regenerates the course, checks every tap and atomically stores a ranked result for both players. Replays are watch-only. The desk can recover the board from SQLite after a restart.
 
 The public demo uses that browser's local storage. It has no global ranking. The projector on the demo uses the same browser profile and origin. If storage is blocked, scores last in the playing tab only. Opening `game/index.html` directly also works for single-screen play. Use the desk for a real booth. A supervised kiosk is assumed. Replay validation cannot establish who pressed a key.
 
@@ -53,6 +65,7 @@ python3 -B -m unittest discover -s tests -v
 node tests/test_ui.cjs
 node tests/test_board.cjs
 node tests/test_crown.cjs
+node tests/test_flip.cjs
 ```
 
 The Python suite covers database transactions, retries, date changes, local file serving and 1,280 JavaScript flight vectors. The UI suite runs the game and input handlers with a simulated clock and inert drawing operations. It cannot measure screen latency. For an independent check, play a duel, replay it, press N, race the winner, then look for two flights and three scores on an empty board.

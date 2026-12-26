@@ -48,7 +48,7 @@
         }
     }
 
-    function arc(x, y, r, f, h, w = 3, start = 0, end = TAU) {
+    function arc(x, y, r, f, h = null, w = 3, start = 0, end = TAU) {
         c.beginPath();
         c.arc(x, y, r, start, end);
         paint(f, h, w)
@@ -147,6 +147,144 @@
         })
     }
 
+    function flyOne(q,wall){
+        const {pick,challenge:p,age,flight,jet}=q,e=p.options[pick],i=e.i
+        // The short runway is a live gate. The orange input stays locked.
+        const gate=flight.route[i],end=q.limit
+        const v=clamp01(age/end),d=.44+.56*v*v
+        const you=jet.lane,them=flight.rival
+        const target=flight.target
+        const cx=j=>800+(j-1)*465,kind=j=>j===gate.crown?0:j===gate.safe?1:2
+        const speed=.8+v
+        const label=e.kind==='BANK'?'FLY INTO MINT':e.kind==='GOLD'?'TAKE GOLD':'HIT GOLD WITH ORANGE'
+        box(0,0,1600,900,grad(0,900,'#031533da','#06134344','#041634d9'))
+        for(let i=0;i<70;i++){
+            const z=(i*.614+v*1.7)%1
+            const x=800+sin(976*i)*(200+950*z),y=230+z*z*640
+            line(x,y,x+(x-800)*.08*speed,y+33*z,'#ffffff44',2*z)
+        }
+        for(let j=0;j<3;j++){
+            const x0=cx(j),x=800+(x0-800)*d,y=225+290*d
+            const col=hues[kind(j)]
+            poly([800+(x0-990)*.13,216,800+(x0-610)*.13,216,x0+224,834,x0-224,834],grad(190,640,'#07172c00',col+'55'))
+            arc(x,y,154*d,'#081731ac',ink,22*d)
+            arc(x,y,154*d,null,col,10*d)
+            if(j===target){
+                for(let h=0;h<4;h++)arc(x,y,174*d,null,white,6*d,t*3+h*PI/2,t*3+h*PI/2+1)
+                bar(x,y-154*d-31,191,47,white,ink)
+                title(x,y-154*d-30,'TARGET',24,ink)
+            }
+            seal(kind(j),x,y,d*.98)
+            const lit=j===you
+            bar(x0,806,405,108,lit?colors[0]:ink,lit?white:colors[0])
+            title(x0-131,805,keys[0][j],45,lit?ink:white)
+            title(x0+43,805,['GOLD','MINT','STORM'][kind(j)],31,lit?ink:col)
+            if(!wall)button('aim'+j,x0,806,409,109,'Steer '+keys[0][j]+' '+['gold','mint','storm'][kind(j)]+(j===target?' target':''))
+        }
+        const xj=cx(jet.x)-74
+        wing(c,cx(them)+74,578,.94,-.08,1,t,.68)
+        wing(c,xj,600,1.06,jet.bank,0,t,.74)
+        for(let j=0;j<2;j++){
+            const x=j?cx(them)+74:xj
+            bar(x,706,142,43,ink,colors[j])
+            title(x,706,j?'LOCKED':'YOU',21,colors[j])
+        }
+        title(194,54,'GATE   '+pad(i+1),29,pale)
+        title(1392,55,((end-age)/1000).toFixed(1)+' s',38,gold)
+        title(800,67,label,53,gold,'center',900,true,6)
+        bar(800,153,796,60,'#07152aed',you===target?mint:teal)
+        title(800,153,wall?'CALL THE LANE   /   A   S   D':you===target?'ON TARGET  /  HOLD YOUR LINE':'STEER WITH A  S  D  OR TAP A LANE',29,you===target?mint:white)
+        box(290,200,1020,12,ink,5)
+        box(290,200,1020*max(.001,1-v),12,v>.75?rose:gold,5)
+    }
+    // The spectator has the same problem as the pilot. Only the latter can vote.
+    function flipScreen(q,wall=false){
+        const {challenge:p,pick,index,chain,age}=q
+        const isResult=pick>=0
+        const letters=['A','S','D'],names={GOLD:'TAKE GOLD',BANK:'BANK NOW',CLASH:'FORCE A CLASH'}
+        const shade={GOLD:gold,BANK:mint,CLASH:rose}
+        const markLead=x=>x>0?'+'+x:String(x)
+        const lost=-p.base.lead
+        box(0,0,1600,900,grad(0,900,'#021333a8','#00123069','#03102cfb'))
+        if(isResult&&!q.landing)return flyOne(q,wall)
+        bar(231,55,394,54,ink,teal)
+        title(231,55,p.source==='LAST RACE'?'LAST RACE   /   REMIX':'EXHIBITION   /   '+pad(index%Flip.size+1),23,teal)
+        title(803,57,wall?(isResult?'CROWD CALL    /    REPLAY':'CROWD CALL    •    SHOUT YOUR PICK'):p.source==='LAST RACE'?'REPLAY THE LOSER IN BLUE':'FLASH NINE    /    UNRANKED',24,white,'center',800,true,5)
+        if(wall)title(1365,55,'WATCH THE PILOT',24,gold)
+        else ctl('menu',1448,53,224,'ESC   /   HOME',false,53,21)
+        if(!isResult){
+            title(800,149,'STEAL THE WIN',83,gold,'center',900,true,11)
+            bar(800,239,1035,65,'#061634ed','#538bb4')
+            title(801,239,'YOU   '+p.base.totals[0]+'       /       DOWN '+lost+'       /       RIVAL   '+p.base.totals[1],36,white)
+            wing(c,155,197,1,.24,0,t,.5)
+            wing(c,1445,197,1,-.24,1,t,.5)
+            title(800,323,'Pick the winning move. Then fly it. Eight other gates stay fixed.',33,white,'center',800,false,7)
+            p.options.forEach((e,j)=>{
+                const x=300+500*j,h=shade[e.kind],id='pick'+j
+                const [you,foe]=e.after.totals.map((v,i)=>v-p.base.totals[i])
+                const verb={GOLD:'Fly gold alone',CLASH:'Both loads break',BANK:'Secure your cargo'}[e.kind]
+                const original={G:'Gold',B:'Bank',X:'Storm'}[e.from]
+                const over=!wall&&ui.hover===id
+                box(x-229,384,458,366,over?'#113764fc':'#041632f7',23,over?white:h,4)
+                bar(x,396,319,55,h,ink)
+                title(x,396,letters[j]+'    /    GATE '+pad(e.i+1),28,ink,'center',900,true)
+                if(e.kind==='CLASH'){
+                    seal(0,x-43,484,.53);seal(0,x+43,484,.53);title(x,484,'×',38,rose,'center',900)
+                }else seal(e.kind==='BANK'?1:0,x,484,.69)
+                title(x,559,names[e.kind],36,h,'center',900,true)
+                title(x,603,original+' → '+verb,23,pale)
+                line(x-198,637,x+198,637,'#2c5377',2)
+                title(x-99,668,'YOU',21,colors[0]);title(x+99,668,'RIVAL',21,colors[1])
+                title(x-99,710,markLead(you),37,white)
+                title(x+99,710,markLead(foe),37,white)
+                if(!wall)button(id,x,558,458,395,letters[j]+' gate '+(e.i+1)+', '+names[e.kind]+'. You '+markLead(you)+', rival '+markLead(foe))
+            })
+            title(800,792,'Each card shows the change to both final scores. A tie is not enough.',25,pale)
+            title(800,849,(wall?'CALL IT   /   A   S   D':'TAP A CARD   /   A   S   D')+'     •     STEAL '+(chain+1)+' OF 3    /    '+(q.limit/1000).toFixed(1)+'s TO FLY     •     '+Math.max(0,Math.ceil((30000-age)/1000))+'s',25,gold)
+            return
+        }
+        const e=p.options[pick],{won:win,after,match}=q.landing,rows=after.rows
+        const r=clamp01(age/2150),reveal=r>=1
+        const h=shade[e.kind],T=win?mint:rose
+        title(800,140,reveal?(!match?'MISSED TARGET':win?(chain===3?'TRIPLE STEAL!':'WIN STOLEN!'):after.lead===0?'DEAD HEAT':'RIVAL HOLDS'):'REWIND   /   GATE '+pad(e.i+1),73,reveal?T:gold,'center',900,true,10)
+        const detail=!match?'OFF THE CALLED LINE':e.kind==='CLASH'?'BOTH DROP CARGO     '+e.risk[0]+'  /  '+e.risk[1]:
+            e.kind==='BANK'?'SECURE '+e.risk[0]+' CARGO + 100':'ADD '+rows[e.i][0].amount+' CARGO'
+        title(800,224,letters[pick]+'   /   GATE '+pad(e.i+1)+'   •   '+detail+'   •   STARTED '+lost+' BEHIND',27,white,'center',800,false,6)
+        // Race the new bank totals through all nine snapshots; cargo is shown separately.
+        box(116,274,1368,353,'#031330ed',21,'#4b7aa9',3)
+        const at=i=>413+i*125
+        for(let i=0;i<9;i++){
+            let x=at(i)
+            if(i===e.i)box(x-55,286,110,328,h+'24',12,h)
+            title(x,315,pad(i+1),23,i===e.i?h:pale)
+            for(let j of [0,1]){
+                let y=401+j*145,item=rows[i][j],old=p.base.rows[i][j]
+                if(i>r*9){arc(x,y,6,'#477598');continue}
+                if(item.what==='CLASH'||item.what==='IDLE')title(x,y,item.what==='CLASH'?'×':'–',48,rose)
+                else seal(item.what==='BANK'?1:item.what==='CROWN'?0:2,x,y,.43)
+                title(x,y+53,item.bank,23,item.bank!==old.bank?gold:pale)
+            }
+        }
+        const f=Math.min(8,Math.floor(r*9))
+        for(let j of [0,1]){
+            let x=270,y=403+j*145,d=rows[f][j]
+            title(x,y-31,j?'RIVAL':'YOU',23,colors[j])
+            title(x,y+12,d.bank,43,white)
+            title(x,y+53,'LOAD  '+d.load,19,gold)
+            const xx=at(0)+1000*min(1,r*9/8),yy=y-18
+            if(!reveal)wing(c,xx,yy,.53,1.49,j,t,.7)
+        }
+        const diff=after.totals.map((v,i)=>v-p.base.totals[i])
+        title(800,677,reveal?'YOU  '+markLead(diff[0])+'      RIVAL  '+markLead(diff[1])+'       /       NEW MARGIN  '+markLead(after.lead):'Replaying the same nine gates with one decision changed',30,reveal?T:white)
+        if(reveal&&!wall){
+            ctl('nextCase',552,778,402,win?(chain===3?'NEW SET   /   SPACE':'NEXT CALL   /   SPACE'):'TRY AGAIN   /   SPACE',true,77,25)
+            ctl('raceNow',1035,778,435,'3   /   FLY VS CPU',false,77,26)
+        }
+        if(reveal&&wall)title(800,783,win?'STEALS     '+chain+' / 3':'CAN YOU STEAL IT ON THE NEXT TRY?',36,gold,'center',800,true)
+        title(800,862,'BANKED POINTS UNDER EACH GATE     /     RANKINGS UNCHANGED',21,pale)
+    }
+    function clamp01(x){return Math.min(1,Math.max(0,x))}
+
     function menu() {
         box(0, 546, 1600, 354, grad(546, 354, '#04163300', '#041633bb', '#031634ed'))
         header();
@@ -161,7 +299,8 @@
         wing(c, 1242 + 13 * cos(t * 1.8), 455 + 13 * cos(t * 2), 1.55, -.33 + .12 * sin(t), 1, t, .52)
         title(800,373,'One crown. Two pilots.',46,white,'center',900,true,7)
         title(800,434,'Take it alone or lose your cargo.',31,pale,'center',800,false,5)
-        seal(0,800,532,.94)
+        ctl('call',800,534,504,ui.offer?'C   /   FLIP LAST RACE':'C   /   STEAL THE WIN',false,77,31)
+        title(800,600,'ONE GATE CAN CHANGE THE WINNER',19,gold,'center',900,false,4)
         ctl('bot',590,670,388,'3   /   VS CPU',true,93,36)
         ctl('raid',1010,670,388,'4   /   VS FRIEND',true,93,33)
         ctl('solo',ui.ghost?415:618,804,342,'1   /   CLASSIC SOLO',false,68,24)
@@ -319,7 +458,7 @@
             }
             if(j&&ui.rush.cpu){title(1200,821,ms<Crown.lock(ui.rush,n)?'CPU  /  WATCHING':'LOCKED  /  '+['LEFT','CENTER','RIGHT'][spots[j].lane],34,colors[1]);break}
             for(let l=0;l<3;l++){
-                const x=411+778*j+(l-1)*240,k=kind(l),h=hues[k],lit=active(j)&&spots[j].lane===l
+                const x=411+778*j+(l-1)*240,k=kind(l),lit=active(j)&&spots[j].lane===l
                 bar(x,823,225,104,lit?colors[j]:ink,lit?white:colors[j])
                 title(x-50,822,keys[j][l],42,lit?ink:white)
                 seal(k,x+43,823,.46)
@@ -331,8 +470,8 @@
         const {pilots,log}=ui.grid
         const diff=pilots[0].bank-pilots[1].bank
         box(0,0,1600,900,'#041633ac')
-        title(800,110,diff?pilots[diff>0?0:1].name+' WINS BY '+Math.abs(diff):'DEAD HEAT',75,gold,'center',900,true,11)
-        title(800,200,'CROWN RUN    /    FINAL CARGO BANKED',25,pale)
+        title(800,83,diff?pilots[diff>0?0:1].name+' WINS BY '+Math.abs(diff):'DEAD HEAT',75,gold,'center',900,true,11)
+        if(ui.rush.practice)title(800,200,'CROWN RUN    /    FINAL CARGO BANKED',25,pale)
         pilots.forEach((p,j)=>{
             const x=434+732*j,h=colors[j]
             box(x-333,249,666,360,'#061834f2',24,h,4)
@@ -353,7 +492,10 @@
         if(ui.rush.practice){
             ctl('watch',1100,763,238,'REPLAY',false,75,24)
             ctl('menu',1360,763,226,'HOME',false,75,24)
-        }else ctl('menu',1163,763,344,'NEW PILOTS')
+        }else{
+            ctl('menu',1163,763,344,'NEW PILOTS')
+            ctl('call',800,176,556,ui.offer?'C   /   FLIP THIS RACE':'C   /   STEAL THE WIN',false,59,24)
+        }
         title(800,859,'RESET IN '+Math.ceil((15000-ui.idle)/1000)+'s    /    CROWN RUN',22,pale)
     }
     function chip(x, y, label, color) {
@@ -539,6 +681,7 @@
     }
 
     function board() {
+        if(ui.live?.call){flipScreen(ui.live.call,true);return}
         if(!ui.live&&ui.crownBoard){
             box(165,38,1270,830,'#041738ee',32,teal,3)
             title(800,125,'CROWN RUN   /   TODAY',60,gold,'center',900,true)
@@ -565,7 +708,8 @@
                 title(x+77,351,p.points,91,white)
                 title(x+77,440,p.load+' AT RISK',29,gold)
             })
-            title(800,540,'CROWN RUN    /    DAILY PODIUM',28,teal)
+            if(m.final)title(800,540,m.offer?'FLIP THIS RACE   /   PRESS C ON THE PILOT SCREEN':'STEAL THE WIN   /   PRESS C FOR AN EXHIBITION',28,gold)
+            else title(800,540,'CROWN RUN    /    DAILY PODIUM',28,teal)
             ;(m.table?.scores||[]).slice(0,3).forEach((p,i)=>title(800,607+i*71,pad(i+1)+'      '+p.name+'      '+p.points+' PTS',38,i?white:gold))
             return
         }
@@ -631,6 +775,9 @@
                 break
             case 'end':
                 if(ui.rush)raceEnd();else finish();
+                break
+            case 'call':
+                flipScreen(ui.call)
                 break
             case 'board':
                 board();

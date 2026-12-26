@@ -4,6 +4,16 @@ Crown Run uses a separate local board in the browser. Press 3 for CPU or 4 for a
 
 Use one computer and two windows. Pilot names are three-character callsigns. Use invented callsigns such as **JET** and **N09**. The large screen shows today’s nine highest individual scores. One two-player flight counts as one play.
 
+## A turn for the line
+
+Use **4**, then **Space** for a duel. As it finishes, ask the next visitor, “Can you win by scoring less?” Press **C** on the pilot keyboard. If the finish reads **Flip This Race**, the last race supplies the puzzle. Otherwise start a labeled exhibition. **C** from a fresh page always starts the first exhibition.
+
+1. Give the crowd up to 30 seconds to call a card. The displayed changes apply to the **final** scores. Ties do not win.
+2. The next visitor picks A, S or D at the pilot station. Steer again before the timer expires. The blue jet starts in the original lane. Tap a lane button or press A, S or D to change it.
+3. Watch all nine results roll by. Space retries a loss or advances a win. Three wins complete a set. Press Esc for the next pair. Inactivity returns the game home.
+
+Only the pilot station takes competition inputs. The second window is for spectators to call out an answer in person. The transient broadcast includes anonymized settled choices for the remix, with no raw steering history. An eligible race stays in the tab until the next Crown finish or a reload. No public scores are collected.
+
 ## Open the booth
 
 1. Keep `booth.py` beside the `game` directory. Use Python 3.10 or newer. The server uses only the Python standard library.

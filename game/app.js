@@ -53,8 +53,8 @@
         elapsed: 0,
         hover: null
     }
-// The projection screen only needs a callsign and a score. No input traces
-// cross the channel. A short expiry also clears a closed pilot window.
+// Live flights send scores. The unranked booth puzzle sends anonymous
+// gate outcomes, never raw moves, timestamps, contacts or personal identifiers.
     let relay = null, nextUpdate = 0, expires = 0
     try {
         if (location.protocol !== 'file:' && typeof BroadcastChannel === 'function') {
@@ -113,7 +113,73 @@
         dirty = true
     }
 
+    let exhibition=0,turn=0
+    function offer(){
+        u.offer=null
+        if(u.rush.practice)return
+        const c=Flip.build(Flip.record(u.rush),u.rush.seed,'LAST RACE')
+        if(c)u.offer=c
+    }
+
+    function openCall(first){
+        const priorCall=u.call
+        const won=!!(!first&&priorCall&&priorCall.pick>=0&&priorCall.landing?.won)
+        const retry=!first&&!won
+        const last=first&&u.offer
+        const index=retry?priorCall.index:exhibition
+        const challenge=retry?priorCall.challenge:last||Flip.demo(index)
+        if(!retry&&!last)exhibition++
+        const chain=first||priorCall.chain===3?0:priorCall.chain
+        u.call={challenge,index,pick:-1,chain,limit:Flip.windowMs(chain),age:0,landing:null}
+        turn=performance.now()
+        nextUpdate=0
+        page('call')
+        fx('launch')
+    }
+    function callAction(key){
+        const v=u.call
+        if(u.page!=='call'||!v)return
+        if(v.pick>=0&&!v.landing&&/^aim[0-2]$/.test(key)){
+            const dt=performance.now()-turn
+            if(dt>=0&&dt<v.limit)Crown.steer(v.flight,dt,0,Number(key[3]))
+            return
+        }
+        if(key==='nextCase'&&v.landing&&v.age>=2150)return openCall(false)
+        if(v.pick!==-1||!/^pick[0-2]$/.test(key))return
+        v.pick=Number(key[4])
+        v.flight=Flip.runway(v.challenge,v.pick)
+        v.jet=Crown.position(v.flight,0,0)
+        v.age=0;turn=performance.now();nextUpdate=0
+        fx('pass')
+    }
+
+    function advanceCall(now){
+        const q=u.call, before=q.age
+        q.age=Math.max(0,now-turn)
+        if(q.pick>=0&&!q.landing){
+            q.jet=Crown.position(q.flight,0,Math.min(q.limit,q.age))
+            if(q.age>=q.limit){
+                q.landing=Flip.land(q.challenge,q.pick,q.jet.lane)
+                q.chain=q.landing.won?q.chain+1:0
+                q.age-=q.limit;turn+=q.limit
+                fx(q.landing.match?'launch':'miss')
+            }
+        }else if(q.landing&&before<2150&&q.age>=2150){
+            fx(q.landing.won?'perfect':'miss')
+        }
+        if(q.age>(q.pick<0?30000:12500)){
+            home()
+        }else if(relay&&now>=nextUpdate){
+            const {flight,...view}=q
+            // Positions suffice for the crowd. Never broadcast a steering trace.
+            if(flight)view.flight={route:flight.route,rival:flight.rival,target:flight.target}
+            relay.postMessage({call:view})
+            nextUpdate=now+100
+        }
+    }
+
     function closeCrown(){
+        if(!u.replay)offer()
         if (!u.replay && !u.rush.practice && u.rush.moves[0].length + (u.rush.cpu ? 0 : u.rush.moves[1].length)) {
             const {day,scores:old}=dailyCrown()
             const scores=u.grid.pilots.slice(0,u.rush.cpu?1:2).filter((_,j)=>u.rush.moves[j].length).map(p=>({name:p.name,points:p.bank}))
@@ -125,11 +191,13 @@
     }
     function broadcastRush(final){
         if(!relay||u.replay||u.rush.practice)return
-        relay.postMessage({rush:true,final,paused:u.paused,ring:Math.min(9,u.grid.n+1),
+        relay.postMessage({rush:true,final,offer:!!u.offer,paused:u.paused,ring:Math.min(9,u.grid.n+1),
             scores:u.grid.pilots.map(p=>({name:p.name,points:p.bank,load:p.load})),
             table:u.crownTable})
     }
     function home() {
+        if(u.page==='call')relay?.postMessage(null)
+        u.call=null
         u.rush=null;u.grid=null
         if (u.page === 'play' && !u.replay) relay?.postMessage(null)
         u.live = null;
@@ -258,7 +326,17 @@
         dirty = true
         if (/^lane[012]$/.test(key) && u.mode !== 'duel') return tap(0, +key[4], now)
         if (/^hit[01][012]$/.test(key)) return tap(+key[3], +key[4], now)
+        if(/^(pick|aim)[0-2]$/.test(key)||key==='nextCase')return callAction(key)
         switch (key) {
+            case 'call':
+                if(u.page==='home'||(u.page==='end'&&u.rush&&!u.rush.practice))openCall(true)
+                break
+            case 'raceNow':
+                if(u.page==='call'){
+                    home()
+                    u.practice=false;u.mode='bot';page('setup')
+                }
+                break
             case 'raid':
             case 'bot':
             case 'solo':
@@ -340,7 +418,7 @@
         if (k === 'escape') id = u.page === 'play' ? (u.paused ? 'resume' : 'pause') : 'back'
         else if ((k === 'enter' || k === ' ') && e.target.tagName === 'BUTTON') id = e.target.dataset.id
         else if (u.page === 'home') id = ({
-            '3':'bot','4':'raid',
+            c:'call','3':'bot','4':'raid',
             '1': 'solo',
             '2': 'duel',
             e: 'echo',
@@ -351,7 +429,11 @@
             f: 'full'
         })[k]
         else if (u.page === 'setup') id = ({' ': 'fly', enter: 'fly', t:'coach', a: 'name0', j: 'name1'})[k]
-        else if (u.page === 'end') id = ({' ': 'retry', enter: 'retry', r: 'watch', t:'graduate', n: 'menu'})[k]
+        else if (u.page === 'call') {
+            if('asd'.includes(k)&&k.length===1)id=(u.call.pick===-1?'pick':'aim')+'asd'.indexOf(k)
+            else id=({'3':'raceNow',' ':'nextCase',enter:'nextCase'})[k]
+        }
+        else if (u.page === 'end') id = ({c:'call',' ': 'retry', enter: 'retry', r: 'watch', t:'graduate', n: 'menu'})[k]
         else if (u.page === 'play') {
             if (k === 'p' || (k === ' ' && u.paused)) id = u.paused ? 'resume' : 'pause'
             else {
@@ -416,10 +498,11 @@
             controls.append(b)
         }
         ann.textContent = ({
-            home: 'Flash Nine. Press 3 to race the CPU or 4 for a crown duel. Press 1 for classic solo or 2 for a classic duel.',
+            home: 'Flash Nine. C for Steal the Win. Press 3 to race the CPU or 4 for a crown duel. Press 1 for classic solo or 2 for a classic duel.',
             setup: u.mode==='bot'?'Space to race. T for unranked practice. Steer with A S D.':'Press space to launch. A S D and J K L.',
             play: u.paused ? 'Paused. Press P to resume.' : u.rush?'Steer into a crown alone or bank at the cyan diamond.':'Tap the gold lane when the two rings meet.',
             end: u.rush ? 'Crown Run complete. '+u.grid.pilots.map(p=>p.name+' '+p.bank).join(', ') : 'Flight complete. ' + u.run?.players.map((p, i) => p.name + ' ' + F.result(u.run, i).points).join(', '),
+            call: u.call?(u.call.pick<0?'Steal the win. Change only one gate. Down by '+(-u.call.challenge.base.lead):u.call.landing?'New margin '+u.call.landing.after.lead:'Fly the highlighted gate using A, S or D'):'',
             board: 'Daily leaderboard'
         })[u.page]
     }
@@ -433,6 +516,7 @@
         if (document.hidden) return
         u.idle = now - lastAction
         if ((u.page === 'end' && u.idle > 15000) || (u.page === 'setup' && u.idle > 30000) || (u.paused && u.idle > 45000)) action('menu')
+        if(u.page==='call')advanceCall(now)
         if (!u.paused) u.clock += minDelta(dt)
         if (u.page === 'play' && !u.paused) {
             if (dt > 750 && u.elapsed > 400) {

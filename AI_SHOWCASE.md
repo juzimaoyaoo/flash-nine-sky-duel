@@ -4,7 +4,7 @@ A duel ends with the same winning score every time you replay it. On a crowded b
 
 ## One course, two independent judges
 
-The game records a seed and at most one lane and timestamp per gate for each pilot. A single monotonic clock determines when each gate closes. The display can lower its resolution on a slow machine without changing any scoring deadlines.
+Classic records a seed and at most one lane and timestamp per gate for each pilot. A single monotonic clock determines when each gate closes. The display can lower its resolution on a slow machine without changing any scoring deadlines.
 
 The browser scores immediately. The Python event desk independently regenerates the course from the seed and recomputes the result. Both pilot rows and one receipt commit together. A retry with the same ID and inputs returns the board again. A changed replay under the same ID is rejected. The replay on screen never calls the scoring endpoint. The handoff keeps the previous winner in memory as a rival.
 
@@ -12,7 +12,7 @@ The first browser-only build checked for duplicate IDs in the top nine. A zero-p
 
 ## Tools and authorship
 
-Binbin Xu commissioned this competition build and directed the choice to pursue an original game and a code-driven demonstration. OpenAI Codex assisted extensively with the concept, implementation, procedural artwork, debugging, tests and demo production. Sound generated the four short game effects. There is no recorded music, player footage, borrowed game art or external gameplay API. The exhibition uses scripted inputs on the actual local app, recorded in desktop Chrome. Scores come from the game.
+Binbin Xu commissioned this competition build and directed the choice to pursue an original game and a code-driven demonstration. OpenAI Codex assisted extensively with the concept, implementation, procedural artwork, debugging, tests and demo production. Sound generated the four short game effects. There is no recorded music, player footage, borrowed game art or external gameplay API. The exhibition uses scripted inputs. The one-minute Steal the Win film runs the game and projector in two local JavaScript contexts with simulated time, channel delivery and key events. The production renderer draws both screens on Canvas. Captions, transitions and game sound effects are mixed separately. Scores come from the game.
 
 JetBrains PyCharm 2026.3.2 was used for project configuration, code inspections and formatting via its bundled command-line tools. The inspection profile, module and local Python run configuration are committed. The AI assistance came from Codex. No use of Junie or Air is claimed.
 
@@ -40,3 +40,14 @@ These are local software tests. No live audience trial or measured improvement i
 ## The second design pass
 
 Codex helped replace the single timing decision with a second game about bluffing. A pilot can change lanes freely, but the two lanes are resolved together at each deadline. A deterministic simulation compares five fixed policies on the same 1,024 courses per policy. A first rival punished even a late read too often. The current rival visibly commits and allows a short counter. These are scripted experiments, with no claim of human playtest results. The classic server still validates classic scores only.
+
+
+## When the queue inherits the loss
+
+The first crowd version asked for a choice from the cargo totals. That left the consequences of the next two gates invisible. The next version showed both score changes, but the visitor only had to do arithmetic. Now one person can spot the answer and someone else has to fly it. The pilot has a shorter steering window on each win in a set of three.
+
+Codex helped explore the puzzle space. Simply changing one key can move a plane at every later gate where the pilot held a lane. Instead the remix records the decision at each gate, swaps one, and rescores all nine under the same seed. Later choices stay fixed even if the earlier collision changes how much they pay. A second algorithm in the tests calculates a payout from the length of each uninterrupted streak, independently of the flight engine.
+
+Run `node tests/test_flip.cjs`. In a deterministic check of 4,096 generated pairs of routes and nine exhibition cases, 2,144 cases qualified. For those, all 19,296 combinations of offered card and landed lane matched the independent totals. The test checks that the other 17 decisions stay fixed. This sample was built to test software. It cannot estimate how often real visitors will generate a puzzle.
+
+PyCharm's FlightDesk inspection caught a missing optional stroke default on the new replay dots and a stale palette variable on the old touch panel. Both were cleaned up. An input simulation also exposed a slow-frame transition that discarded overshoot after the steering window closed. The reveal now uses elapsed time from the actual deadline. Verify with `node tests/test_ui.cjs`, including the transfer from a two-player loss through an idle reset to the next visitor. There has been no in-person queue trial.
