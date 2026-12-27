@@ -20,6 +20,8 @@ To make a puzzle of your own, finish a Crown Run. Look for **C / Flip This Race*
 
 ## Crown Run · 21.51 seconds
 
+Follow the nearest row. Distant rings brighten as you approach. The jet banks across lanes and its trailing wake follows the path you flew. The lit control shows your current choice immediately. The last command **before** a gate closes decides the result, even if the wing is still banking.
+
 Press **3** for a rival or **4** for two humans. Press Space. Steer with **A S D** and **J K L** or use the two color-coded touch panels.
 
 ![A close pass over the islands](media/crown.jpg)
@@ -66,6 +68,7 @@ node tests/test_ui.cjs
 node tests/test_board.cjs
 node tests/test_crown.cjs
 node tests/test_flip.cjs
+node tests/test_motion.cjs
 ```
 
 The Python suite covers database transactions, retries, date changes, local file serving and 1,280 JavaScript flight vectors. The UI suite runs the game and input handlers with a simulated clock and inert drawing operations. It cannot measure screen latency. For an independent check, play a duel, replay it, press N, race the winner, then look for two flights and three scores on an empty board.

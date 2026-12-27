@@ -145,15 +145,17 @@
     }
     function position(run,s,time) {
         const a=run.moves[s]
-        let lane=s*2,x,from=lane,at=-999
-        const blend=t=>1-Math.pow(Math.max(0,1-(t-at)/220),3)
+        // Integrate a smooth lane step. A reversal while banking preserves
+        // the current position AND its velocity. The logical choice stays instant.
+        let lane=s*2,x=lane,bank=0
         for(const [ms,l] of a){
             if(ms>time)break
-            from=from+(lane-from)*blend(ms)
-            lane=l;at=ms
+            const p=Math.min(1,(time-ms)/280),delta=l-lane
+            x+=delta*p*p*(3-2*p)
+            bank+=delta*2.20*p*(1-p)
+            lane=l
         }
-        x=from+(lane-from)*blend(time)
-        return {x,lane,bank:(lane-from)*Math.sin(Math.min(1,(time-at)/220)*Math.PI)*.54}
+        return {x,lane,bank}
     }
     function state(run,time) {
         const pilots=run.names.map(name=>({name,bank:0,load:0,chain:0,max:0,crowns:0,loss:0}))

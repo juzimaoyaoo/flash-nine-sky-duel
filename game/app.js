@@ -498,7 +498,7 @@
             controls.append(b)
         }
         ann.textContent = ({
-            home: 'Flash Nine. C for Steal the Win. Press 3 to race the CPU or 4 for a crown duel. Press 1 for classic solo or 2 for a classic duel.',
+            home: 'Flash Nine. C for Steal the Win. Fly through nine linked gates. Press 3 to race the CPU or 4 for a crown duel. Press 1 for classic solo or 2 for a classic duel.',
             setup: u.mode==='bot'?'Space to race. T for unranked practice. Steer with A S D.':'Press space to launch. A S D and J K L.',
             play: u.paused ? 'Paused. Press P to resume.' : u.rush?'Steer into a crown alone or bank at the cyan diamond.':'Tap the gold lane when the two rings meet.',
             end: u.rush ? 'Crown Run complete. '+u.grid.pilots.map(p=>p.name+' '+p.bank).join(', ') : 'Flight complete. ' + u.run?.players.map((p, i) => p.name + ' ' + F.result(u.run, i).points).join(', '),

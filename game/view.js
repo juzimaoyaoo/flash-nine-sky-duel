@@ -151,7 +151,8 @@
         const {pick,challenge:p,age,flight,jet}=q,e=p.options[pick],i=e.i
         // The short runway is a live gate. The orange input stays locked.
         const gate=flight.route[i],end=q.limit
-        const v=clamp01(age/end),d=.44+.56*v*v
+        const v=q.landing?1+age/1150:clamp01(age/end)
+        const d=.44+.56*v*v
         const you=jet.lane,them=flight.rival
         const target=flight.target
         const cx=j=>800+(j-1)*465,kind=j=>j===gate.crown?0:j===gate.safe?1:2
@@ -164,7 +165,7 @@
             line(x,y,x+(x-800)*.08*speed,y+33*z,'#ffffff44',2*z)
         }
         for(let j=0;j<3;j++){
-            const x0=cx(j),x=800+(x0-800)*d,y=225+290*d
+            const x0=cx(j),x=800+(x0-800)*d,y=225+367*d
             const col=hues[kind(j)]
             poly([800+(x0-990)*.13,216,800+(x0-610)*.13,216,x0+224,834,x0-224,834],grad(190,640,'#07172c00',col+'55'))
             arc(x,y,154*d,'#081731ac',ink,22*d)
@@ -174,12 +175,12 @@
                 bar(x,y-154*d-31,191,47,white,ink)
                 title(x,y-154*d-30,'TARGET',24,ink)
             }
-            seal(kind(j),x,y,d*.98)
+            alpha(1-soft((d-.7)/.26),()=>seal(kind(j),x,y,d*.98))
             const lit=j===you
             bar(x0,806,405,108,lit?colors[0]:ink,lit?white:colors[0])
             title(x0-131,805,keys[0][j],45,lit?ink:white)
             title(x0+43,805,['GOLD','MINT','STORM'][kind(j)],31,lit?ink:col)
-            if(!wall)button('aim'+j,x0,806,409,109,'Steer '+keys[0][j]+' '+['gold','mint','storm'][kind(j)]+(j===target?' target':''))
+            if(!wall&&!q.landing)button('aim'+j,x0,806,409,109,'Steer '+keys[0][j]+' '+['gold','mint','storm'][kind(j)]+(j===target?' target':''))
         }
         const xj=cx(jet.x)-74
         wing(c,cx(them)+74,578,.94,-.08,1,t,.68)
@@ -190,7 +191,7 @@
             title(x,706,j?'LOCKED':'YOU',21,colors[j])
         }
         title(194,54,'GATE   '+pad(i+1),29,pale)
-        title(1392,55,((end-age)/1000).toFixed(1)+' s',38,gold)
+        title(1392,55,q.landing?'LOCKED':((end-age)/1000).toFixed(1)+' s',38,gold)
         title(800,67,label,53,gold,'center',900,true,6)
         bar(800,153,796,60,'#07152aed',you===target?mint:teal)
         title(800,153,wall?'CALL THE LANE   /   A   S   D':you===target?'ON TARGET  /  HOLD YOUR LINE':'STEER WITH A  S  D  OR TAP A LANE',29,you===target?mint:white)
@@ -206,7 +207,9 @@
         const markLead=x=>x>0?'+'+x:String(x)
         const lost=-p.base.lead
         box(0,0,1600,900,grad(0,900,'#021333a8','#00123069','#03102cfb'))
-        if(isResult&&!q.landing)return flyOne(q,wall)
+        if(isResult&&(!q.landing||q.age<290)){
+            return flyOne(q,wall)
+        }
         bar(231,55,394,54,ink,teal)
         title(231,55,p.source==='LAST RACE'?'LAST RACE   /   REMIX':'EXHIBITION   /   '+pad(index%Flip.size+1),23,teal)
         title(803,57,wall?(isResult?'CROWD CALL    /    REPLAY':'CROWD CALL    •    SHOUT YOUR PICK'):p.source==='LAST RACE'?'REPLAY THE LOSER IN BLUE':'FLASH NINE    /    UNRANKED',24,white,'center',800,true,5)
@@ -244,7 +247,7 @@
             return
         }
         const e=p.options[pick],{won:win,after,match}=q.landing,rows=after.rows
-        const r=clamp01(age/2150),reveal=r>=1
+        const r=clamp01((age-290)/1860),reveal=r>=1
         const h=shade[e.kind],T=win?mint:rose
         title(800,140,reveal?(!match?'MISSED TARGET':win?(chain===3?'TRIPLE STEAL!':'WIN STOLEN!'):after.lead===0?'DEAD HEAT':'RIVAL HOLDS'):'REWIND   /   GATE '+pad(e.i+1),73,reveal?T:gold,'center',900,true,10)
         const detail=!match?'OFF THE CALLED LINE':e.kind==='CLASH'?'BOTH DROP CARGO     '+e.risk[0]+'  /  '+e.risk[1]:
@@ -356,61 +359,145 @@
         ctl('fly',cpu?1074:800,758,465,'FLY   /   SPACE',true,89,35)
         ctl('back',800,852,200,'BACK',false,48,21)
     }
+    // Fixed world coordinates for the nine gates. Camera travel never resets.
+    function flightRoad(run,ms){
+        const travel=time=>time*.00084+time*time*0.000000009
+        const camera=travel(ms)
+        const bend=64*sin(ms*.00085)+38*sin(ms*.00162)
+        const X=(l,d)=>800+(l-1)*422*d+bend*(1-d)
+        const Y=d=>194+407*d
+        const depth=z=>1/(1+max(-.6,z-camera))
+        const gates=run.route.map((g,i)=>{
+            const z=travel(g.end),d=depth(z),passed=ms-g.end
+            const strength=soft((d-.117)/.14)*(1-soft((d-1.04)/1.03))
+            // Visibility before crossing depends only on physical distance, not gate index.
+            return {g,i,d,passed,strength}
+        })
+        return {X,Y,depth,bend,camera,gates}
+    }
+
+    function runway(road,ms){
+        const {X,Y,depth,camera}=road
+        const tint=['#1294d5','#f45868','#824ee5']
+        for(let j=0;j<3;j++){
+            const weight=j===0?1-soft((ms-7600)/1550):j===1?soft((ms-7600)/1550)*(1-soft((ms-14200)/1550)):soft((ms-14200)/1550)
+            alpha(weight,()=>box(0,0,1600,900,grad(0,900,tint[j]+'18',tint[j]+'55','#02112cf5')))
+        }
+        poly([X(-.51,.045),Y(.045),X(2.51,.045),Y(.045),X(2.51,2),Y(2),X(-.51,2),Y(2)],grad(210,590,'#09285400','#061f4a92','#081c41ed'))
+        for(let l of [-.5,.5,1.5,2.5]){
+            const edge=l<0||l>2
+            line(X(l,.065),Y(.065),X(l,2),Y(2),edge?'#61cbffd0':'#bdefff4d',edge?6:2)
+            // Fixed indices keep the runway posts on the same side across a wrap.
+            for(let k=Math.floor(camera/.4)+15;k>=Math.floor(camera/.4)-1;k--){
+                const z=.4*k,d=depth(z),b=depth(z+.125)
+                if(d>1.97)continue
+                line(X(l,d),Y(d),X(l,b),Y(b),white,max(1,8*d))
+                if(edge&&k%2===0){
+                    const x=X(l,d),y=Y(d),h=156*d
+                    line(x,y,x,y-h,ink,22*d)
+                    line(x,y,x,y-h,teal,7*d)
+                    mark(x,y-h,d*21,white)
+                }
+            }
+        }
+        for(let j=0;j<43;j++){
+            const r=(j*.618+camera*.62)%1,d=.18+r*r*1.3
+            const x=800+(j%2?1:-1)*(615+sin(8*j)*213)*d,y=205+(161+(j*73)%498)*d
+            line(x,y,x+(x-800)*r*.13,y+(y-205)*r*.13,'#edfeff55',d*2.5)
+        }
+        box(0,0,1600,231,grad(0,231,'#011027f7','#041739bb','#05173600'))
+    }
+
+    function portals(road,n){
+        const {X,Y,gates}=road
+        for(let i=gates.length-1;i>=0;i--){
+            const {d,g,passed,strength}=gates[i]
+            if(strength<=0)continue
+            const lead=i===0?1:soft((gates[i-1].d-.695)/.275)
+            const label=lead*soft((d-.166)/.1)*(1-soft((d-.655)/.22))
+            const medallion=1-soft((d-.57)/.265)
+            for(let j=0;j<3;j++){
+                const k=j===g.crown?0:j===g.safe?1:2,h=hues[k],x=X(j,d),y=Y(d)
+                alpha(strength*(.26+.74*lead),()=>{
+                    // Dim the next set until the nearer set clears the sight line.
+                    place(x,y,d,()=>{
+                        arc(0,0,151,h+'0c','#011236b2',31)
+                        arc(0,0,160,null,h,9)
+                        arc(0,0,141,null,h+'b8',4)
+                        for(let z=0;z<8;z++){
+                            const a=z*PI/4+t*.34
+                            arc(0,0,152,null,z%2?h:white,7,a,a+.22)
+                        }
+                        for(let sign of [-1,1]){
+                            poly([sign*192,0,sign*167,-17,sign*167,17],white,ink,3)
+                        }
+                    })
+                    // Keep the centre open as the jet passes through.
+                    alpha(medallion*lead,()=>seal(k,x,y,min(.91,1.7*d+.052)))
+                    alpha(label,()=>{
+                        const yy=y-154*d-18,w=min(133,380*d)
+                        bar(x,yy,w,34,ink,h,7)
+                        title(x,yy+1,['CROWN','BANK','STORM'][k],min(21,67*d),h)
+                    })
+                })
+                if(i===n&&ui.rush.cpu)button('lane'+j,x,y,407*d,370*d,'Steer '+(j+1))
+            }
+        }
+    }
+
+    function pilotsInFlight(road,spots,ms,dt,n,log,pilots,active){
+        const {X}=road
+        const planeX=(x,j)=>X(x,1)+(j?71:-71)
+        const planes=spots.map((p,j)=>{
+            const hit=n&&dt<510, last=n&&log[n-1][j],pulse=hit?sin(PI*dt/510):0
+            const power=hit&&last.amount>0?pulse:0
+            const shake=hit&&['CLASH','STORM'].includes(last.what)?sin(dt*.049)*16*pulse:0
+            const x=planeX(p.x,j)+shake
+            const y=600+(j?-12:12)+7*sin(t*4+j*3)-power*31+11*Math.abs(p.bank)
+            // A contrail is the jet's path a fraction of a second earlier.
+            let a=x,b=y
+            for(let k=1;k<=12;k++){
+                const r=k/12,old=Crown.position(ui.rush,j,ms-r*238)
+                const xx=planeX(old.x,j)+(a-800)*.012,yy=y+253*r
+                for(let side of [-1,1]){
+                    const shift=side*32
+                    line(a+shift,b,xx+shift,yy,colors[j]+'55',14*(1-r)+3)
+                    line(a+shift,b,xx+shift,yy,white+'b0',4*(1-r)+.2)
+                }
+                a=xx;b=yy
+            }
+            if(hit&&last.what!=='IDLE'){
+                const at=planeX(last.lane,j)
+                burst(at,601,dt/1000,last.what==='CROWN'?gold:last.what==='BANK'?mint:rose)
+            }
+            return {x,y,power,bank:p.bank}
+        })
+        planes.forEach(({x,y,power,bank},j)=>wing(c,x,y,1.02+.112*power,bank,j,t,.68+.32*power))
+        // After crossing, the lower rim briefly occludes the contrails.
+        if(n>0){
+            const {d,g,strength}=road.gates[n-1]
+            alpha(strength*soft(dt/96),()=>{
+                for(let lane=0;lane<3;lane++){
+                    const h=hues[lane===g.crown?0:lane===g.safe?1:2]
+                    arc(X(lane,d),road.Y(d),155*d,null,h,12*d,.12,PI-.12)
+                }
+            })
+        }
+        planes.forEach(({x},j)=>{
+            bar(x,716,114,39,ink,colors[j],9)
+            title(x,717,active(j)?pilots[j].name:j?'J K L':'A S D',23,colors[j])
+        })
+    }
+
     function chase(){
         const a=ui.grid,ms=ui.elapsed,{g,n,pilots,log}=a,q=a.progress
         const dt=n?ms-Crown.ends[n-1]:9999
         const spots=[0,1].map(j=>Crown.position(ui.rush,j,ms))
         const phase=Math.floor(Math.min(8,n)/3)
-        const tint=['#1294d5','#f45868','#824ee5'][phase]
         const kind=l=>l===g.crown?0:l===g.safe?1:2
-        const X=(l,d)=>800+(l-1)*422*d+84*sin(ms*.0011)*(1-d)
-        const Y=d=>195+391*d
-        // Forward perspective: equal world distance steps project along the flight path.
-        box(0,0,1600,900,grad(0,900,tint+'30',tint+'55','#02112cf5'))
-        const scale=z=>1/(1+z*1.75)
-        const travel=ms/1400+Math.pow(ms/22000,2)
-        for(let j=0;j<3;j++){
-            const k=kind(j)
-            poly([X(j-.485,.11),Y(.11),X(j+.485,.11),Y(.11),X(j+.485,1.9),Y(1.9),X(j-.485,1.9),Y(1.9)],grad(220,620,'#04163600','#072755a8',hues[k]+'45'))
-        }
-        for(let l of [-.5,.5,1.5,2.5]){
-            line(X(l,.13),Y(.13),X(l,2),Y(2),'#bdefff54',3)
-            for(let k=0;k<20;k++){
-                const z=(k-travel%1)*.3,d=scale(z),b=scale(z+.082)
-                if(d>1.75)continue
-                line(X(l,d),Y(d),X(l,b),Y(b),white,Math.max(.5,6*d))
-                if((l<0||l>2)&&k%2===0) {
-                    const x=X(l,d),y=Y(d)
-                    line(x,y,x,y-d*145,ink,15*d);line(x,y,x,y-145*d,teal,5*d)
-                    mark(x,y-145*d,d*15,white)
-                }
-            }
-        }
-        for(let j=0;j<43;j++){
-            let r=((j*.618+travel*.96)%1),d=.18+r*r*1.3
-            let x=800+(j%2?1:-1)*(515+sin(8*j)*262)*d,y=222+(176+(j*73)%458)*d
-            line(x,y,x+(x-800)*r*.16,y+(y-222)*r*.16,'#edfeff55',d*2.5)
-        }
-        box(0,0,1600,226,grad(0,226,'#011027f7','#041739bb','#05173600'))
-        let d=scale((1-q)*.88)
-        if(n<9){
-            for(let j=0;j<3;j++){
-                const k=kind(j),x=X(j,d),y=Y(d)
-                line(x,y,X(j,1.07),Y(1.07),hues[k]+'77',5)
-                save(()=>{c.translate(x,y);c.scale(d,d)
-                    arc(0,0,154,null,'#061938bb',22)
-                    arc(0,0,154,null,hues[k],10)
-                    for(let h=0;h<12;h++){
-                        arc(0,0,166,null,white,5,h*PI/6,h*PI/6+.14)
-                    }
-                })
-                seal(k,x,y,.63+.40*d)
-                const yy=y-100*d-35
-                bar(x,yy,159,42,ink,hues[k],10)
-                title(x,yy+1,['CROWN','BANK','STORM'][k],23,hues[k])
-                if(ui.rush.cpu)button('lane'+j,X(j,d),Y(d),400*d,380*d,'Steer '+(j+1))
-            }
-        }
+        const road=flightRoad(ui.rush,ms)
+        runway(road,ms)
+        portals(road,n)
         for(let j=0;j<2;j++){
             const p=pilots[j],col=colors[j],x=j?1305:295
             bar(x,79,539,130,'#031536ee',col,24)
@@ -433,18 +520,7 @@
         const contested=spots.every((p,j)=>active(j)&&p.lane===g.crown)
         const label=n===9?'CARGO BANKED':contested?'CLASH!  SWITCH LANE':n===8?'FINAL • AUTO BANK':!active(0)||!ui.rush.cpu&&!active(1)?'STEER TO JOIN':(Math.max(0,g.end-ms)/1000).toFixed(1)+' s'
         title(800,196,label,26,contested?rose:white,'center',900,true,7)
-        for(let j=0;j<2;j++){
-            let p=spots[j],x=X(p.x,1)+(j?71:-71),y=613+7*sin(t*4+j*3)
-            const h=n&&log[n-1][j],hit=n&&dt<510
-            if(hit){
-                burst(x,y,dt/1000,h.what==='CROWN'?gold:h.what==='BANK'?mint:rose)
-                if(h.what==='CLASH'||h.what==='STORM')x+=sin(dt*.049)*19*(1-dt/510)
-            }
-            for(let i of [-1,1])line(x+i*36,y+10,x+i*24-p.bank*230,895,colors[j]+'77',12)
-            const power=hit&&h.amount>0
-            wing(c,x,y,power?1.17:1.02,p.bank,j,t,power?1:.68)
-            bar(x,716,114,39,ink,colors[j],9);title(x,717,active(j)?pilots[j].name:j?'J K L':'A S D',23,colors[j])
-        }
+        pilotsInFlight(road,spots,ms,dt,n,log,pilots,active)
         box(0,752,1600,148,'#01132bd9')
         for(let j=0;j<2;j++){
             if(j&&ui.rush.cpu&&ui.rush.practice&&n<9){
@@ -743,7 +819,27 @@
         }
     }
 
+    // Capture a single outgoing frame when a mode changes. The underlying
+    // simulation stays live, including the shortest 1.6-second remix.
+    const cuts=new WeakMap()
+    function enterPage(ctx,state){
+        if(!ctx.canvas||typeof OffscreenCanvas!=='function')return
+        const call=state.page==='board'?state.live?.call:state.page==='call'?state.call:null
+        const scene=call?(call.pick<0?'pick':call.landing?'land':'runway'):state.page
+        const prior=cuts.get(ctx)
+        if(!prior){cuts.set(ctx,{scene});return}
+        if(scene!==prior.scene){
+            prior.scene=scene
+            prior.since=state.clock
+            prior.duration=scene==='runway'?.14:scene==='play'?.19:.295
+            prior.image=new OffscreenCanvas(ctx.canvas.width,ctx.canvas.height)
+            prior.image.getContext('2d').drawImage(ctx.canvas,0,0)
+        }
+        return prior
+    }
+
     function paintView(ctx, frame) {
+        const transition=enterPage(ctx,frame)
         c = ctx;
         ui = frame;
         t = ui.clock;
@@ -751,7 +847,7 @@
         c.save();
         c.lineJoin = 'round';
         c.lineCap = 'round'
-        Sky(c, t, ui.page === 'play' ? .84 : .24, 59)
+        Sky(c, t, ui.page === 'play' ? .84 : .24, 59,ui.page==='play'&&ui.rush?ui.elapsed/1000:0)
         switch (ui.page) {
             case 'home':
                 menu();
@@ -783,9 +879,15 @@
                 board();
                 break
         }
+        if(transition?.image){
+            const p=soft((t-transition.since)/transition.duration)
+            if(p>=1||ui.paused)transition.image=null
+            else alpha(1-p,()=>c.drawImage(transition.image,-24*p,-14*p,1600+48*p,900+28*p))
+        }
         c.restore()
         return buttons
     }
 
+    globalThis.flightRoad = flightRoad
     globalThis.paintView = paintView
 })()

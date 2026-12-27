@@ -51,3 +51,10 @@ Codex helped explore the puzzle space. Simply changing one key can move a plane 
 Run `node tests/test_flip.cjs`. In a deterministic check of 4,096 generated pairs of routes and nine exhibition cases, 2,144 cases qualified. For those, all 19,296 combinations of offered card and landed lane matched the independent totals. The test checks that the other 17 decisions stay fixed. This sample was built to test software. It cannot estimate how often real visitors will generate a puzzle.
 
 PyCharm's FlightDesk inspection caught a missing optional stroke default on the new replay dots and a stale palette variable on the old touch panel. Both were cleaned up. An input simulation also exposed a slow-frame transition that discarded overshoot after the steering window closed. The reveal now uses elapsed time from the actual deadline. Verify with `node tests/test_ui.cjs`, including the transfer from a two-player loss through an idle reset to the next visitor. There has been no in-person queue trial.
+
+
+## Keeping the race in one shot
+
+At the first finish line the old renderer removed all three rings in one frame. A new set appeared at the horizon. The clock ran continuously, yet the flight looked like nine cuts. The revised renderer puts every gate at a fixed distance on one course. The camera crosses a gate between the time its centre clears and the time its rim fades behind the pilots. The next row is already coming into focus.
+
+Codex helped trace the cut and build the comparison. The flight path uses smooth acceleration through a lane change, with a short trail sampled from that pilot's earlier positions. Reversing a turn preserves both position and velocity. The highlighted input and the scoreboard still use the selected lane immediately. Tests cover the projection at six frame rates and reversals during a turn. Separate old and new simulations matched the full score state at 18,432 gates across 2,048 scripted races. These checks do not measure device performance.

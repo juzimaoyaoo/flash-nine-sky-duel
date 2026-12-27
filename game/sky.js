@@ -316,7 +316,7 @@
         g.stroke()
     }
 
-    function draw(g, t, speed, seed) {
+    function draw(g, t, speed, seed, travel) {
         g.save();
         g.drawImage(sky, 0, 0)
         const smooth = g.imageSmoothingEnabled
@@ -353,10 +353,10 @@
         }
 
         for (let j of [-1, 1]) {
-            const u = frac(t * .029 + (j > 0 ? .24 : .09)), z = 1 / (1 - .76 * u)
+            const u = frac((t+travel*1.5) * .029 + (j > 0 ? .24 : .09)), z = 1 / (1 - .76 * u)
             peak(2, X + j * 259 * z, Y + (j > 0 ? -72 : -116) * z, 107 * z, .62 * ramp(u * 5))
             for (let i = 0; i < 2; i++) {
-                let u = frac(t * .043 + i / 2 + (j > 0 ? .12 : .33)), z = 1 / (1 - u * .74)
+                let u = frac((t+travel*2.2) * .043 + i / 2 + (j > 0 ? .12 : .33)), z = 1 / (1 - u * .74)
                 cloud(i + (j > 0 ? 1 : 0), X + j * (374 + i * 24) * z, Y + (107 + i * 17) * z, 345 * z, .92 * ramp(u * 5) * ramp((1 - u) * 7))
             }
         }
@@ -364,11 +364,11 @@
         birds(g, t)
         for (let j of [-1, 1]) {
             // A wide orbit holds the principal landmarks at the edge of the arena.
-            const phase = t * .32 + j * .91
+            const phase = t * .32 + j * .91 + travel * .33
             const k = 1 / (1 - .084 * Math.sin(phase)), q = j === 1 ? 392 : 433
             peak(j === 1 ? 1 : 0, X + j * (616 + 15 * Math.sin(phase)) * k, Y + (j < 0 ? 33 : -5) * k + Math.sin(t * .53 + j) * 9, q * k, 1)
             for (let i = 0; i < 3; i++) {
-                let u = frac(t * .067 + i / 3 + j * .085), z = 1 / (1 - .75 * u)
+                let u = frac((t+travel*2.8) * .067 + i / 3 + j * .085), z = 1 / (1 - .75 * u)
                 cloud(i + (j === 1 ? 2 : 1), X + j * (424 + i * 17) * z, Y + (175 + i % 2 * 56) * z, 388 * z, ramp(u * 5.5) * ramp((1 - u) * 8))
             }
 
@@ -390,8 +390,8 @@
         g.restore()
     }
 
-    globalThis.Sky = function (g, t, speed, seed) {
+    globalThis.Sky = function (g, t, speed, seed, travel=0) {
         if (!sky) init(g)
-        draw(g, t, speed, seed)
+        draw(g, t, speed, seed, travel)
     }
 })()
