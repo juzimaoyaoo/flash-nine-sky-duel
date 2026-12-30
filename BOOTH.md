@@ -1,3 +1,38 @@
+# Crowd Run · One keyboard and a queue
+
+1. Open [Crowd Run](game/Crowd-Run.html) on one computer. Mirror the screen for the line if you have a projector. Use **Z** for Chinese or English and **M** for sound.
+2. Start with the last-gate challenge if you want a quick game. Use **A** or **D**, then **N** for the next position. Three correct picks complete a perfect set. To jump straight to the race, press **2**. Give Blue the **A / D** keys and Orange the **J / L** keys. The first key banks and the second goes for gold. A timeout banks automatically. The first choice locks for that gate.
+3. After nine gates, pass the keyboard to a spectator. The indicated number of changes is the minimum needed to win outright. Press **1–9** or tap a gate to change it. Repeat to undo. **H** gives a hint and **R** restores the original route. Watch the rival's score when a collision wipes out cargo.
+4. After the comeback, press **C**. The two counters are alternatives. Pick a single new route beating the original and both variations. Ties fail. Use **Q W E** to inspect rivals, **I** to inspect a score, **1–9** to select a gate in the replay and **I** to return to play. **V** changes the rival view. Changing one of your cards automatically selects the lowest margin. If your initial win already holds against every single-gate change, all ten margins appear immediately.
+5. Press **Space** to race again or **Esc** for the menu. **P** pauses and resumes. Losing focus pauses the game. While active, the finish screen returns home after 45 seconds without a play, or 17 seconds after a successful comeback.
+
+## Between races
+
+Give spectators a local copy first. A replay code only carries the moves. Press **T** on the title screen, enter **0022341** including the leading zeroes and press **Enter**. Tap **I** to check the scoring rules at any time during selection. Choose **7** and **9**. Hold the answer until everyone is ready. Lock in for +90. Press **R** and try **2** and **9** instead. Blue wins by 170, the largest possible lead for two changes. The first attempt stays on the results screen. A new code or a refresh clears that history. Press **X** at the keypad to load this example, **V** to recall a completed race in the same session. The code keeps no player identity or timing. Share the code aloud, not a leaderboard screenshot.
+
+## Try the demonstration with two pilots
+
+Choose **2** and press one key per side when each gate opens.
+
+| Gate | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Blue | D | D | A | A | A | A | A | A | A |
+| Orange | J | L | L | L | J | L | L | L | L |
+
+Orange wins 1,820 to 950. Ask a spectator to take Blue and find two changes.
+
+<details><summary>Show the comeback</summary>
+
+Flip **7**. Blue now trails 1,100 to 1,120. Flip **9** as well. The crash wipes out Orange’s 200 cargo. Orange gets the 250 bonus because it had only 660 banked. Blue already had 1,000 banked and no cargo to lose. Blue wins 1,000 to 910. The original result stays on screen.
+
+Then press **C**. The three margins are +90, 0 and −10. Press **I**. Orange can bank at gate 8. Select gate 9 to see why Orange then loses no cargo in the final collision. Back on the cards with **I**, flip 7, 4 and 5. Now the margins are +150, +360 and +90. These three edits start from the successful comeback. The two fans can also look for the other solutions. The drill on the title screen starts at that same +90 lead.
+
+</details>
+
+## Earlier modes
+
+The separate desk, projector window, saved challenges and rankings below apply to [Sky Duel](game/index.html).
+
 # Flash Nine · Flight desk
 
 Crown Run uses a separate local board in the browser. Press 3 for CPU or 4 for a duel, then Space to launch. Press B at home, then use the board switch to compare results within either mode. The Python storage and score verification instructions below apply to Classic only.

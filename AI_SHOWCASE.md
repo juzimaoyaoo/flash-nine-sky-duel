@@ -1,3 +1,24 @@
+# Crowd Run · Testing a handoff
+
+For Crowd Final I ran PyCharm’s inspections on isolated project copies with the checked-in profile. Its missing-return warning pointed at a lock covering validation, mutation and a response. I split state validation and mutation into an explicit _apply path under the lock, returning the completed snapshot after the lock. The original warning alone was not proof of a runtime failure. PyCharm’s bundled unittest helper then ran the six room cases including concurrent receipts, replacing a vote and reopening the same code with a fresh round ID. A separate parity check exercises the browser and Python scores. These are tool-assisted development runs, not live event data. See [the desk workflow](ROOM.md).
+
+A fan should not need a free keyboard. The new portrait view uses two nine-bit routes, a mode and decimal error detection. The offline test in review/stands.cjs starts two separate copies and plays through the first and best attempts. In seats.cjs a second scoring implementation checks every one of the 262,144 ordered route pairs against exhaustive alternatives. For 182,690 pairs, winning with the fewest changes still leaves more than one possible winning margin. Each pair has equal weight in this count. Player behavior and real queue times remain unmeasured. The test also checks 786,432 race encodings, every one-digit substitution and every adjacent unequal swap. Any player can generate a valid code.
+
+A visitor inherits the losing side of the race they just saw. Fixing the other pilot's choices creates a puzzle. A collision at one gate may change a later bonus, so the game recalculates both scores after every edit.
+
+OpenAI Codex assisted with game design, code, simulations, input debugging, documentation and the scripted demonstration. The demo drives the game with predetermined inputs and adds captions and key indicators. The [booth guide](BOOTH.md) gives the same race for two people to try. The game reuses the project's procedural art and four Sound effects.
+
+* `review/finish.cjs` enumerates all 131,072 histories through Orange's ninth decision and checks every finish in `src/deck.js`. We grouped positions by both pilots' bank and cargo and the announced final move. A positive load identifies the current streak. In 2,248 distinct positions, exactly one move wins outright. Only 695 of those require a bank. After the three teaching examples, a fresh random bit selects the winning side of the control pad on each draw. The chosen bag then gives up a random position. Both bags refill when one empties. Leaving the exercise resets the sequence.
+* `audit.cjs` independently checks all 119,274 distinct ordered wins. In 8,417 the winning side already beats all nine changes. The remaining 110,857 have two alternative counters and a verified route within three changes. Not all of these wins occur after a minimum-change comeback. The audit separately counts those reachable from the first puzzle.
+* `review/counter.cjs` checks the assembled HTML with simulated input.
+* `balance.cjs` checks 262,144 route pairs against an independent scoring calculation. It verifies minimum changes against winning alternatives and follows hints. The fixed policies and seeds are development tests. They cannot predict human win rates.
+* `review/input.cjs` replays input events against the standalone source with simulated drawing and audio. It covers double taps, overlapping choices, focus loss and deadline timing. A key dispatched after a completed reveal cannot revise that outcome.
+* `review/timeline.cjs` checks two scenarios across ten frame intervals. A gate settles once per flight. Phase transitions occur on frames, so slow rendering can extend a match. These are software checks. A live queue and real device latency remain unmeasured.
+
+JetBrains PyCharm ran offline inspection using the included FlightDesk profile on a development copy. Warnings remain, including dynamic JavaScript references. Use **Build Crowd Run** to rebuild the standalone page. The inspections and runtime checks cover different failure modes.
+
+## Earlier development notes for Sky Duel
+
 # The bug a victory screen could hide
 
 A duel ends with the same winning score every time you replay it. On a crowded booth floor, a volunteer looking at that screen could easily miss a worse problem. Did the database quietly give the winner two entries? And could the next visitor race that winner without putting the old score on the board again?
@@ -21,7 +42,7 @@ The first project inspection identified ambiguous optional stroke parameters in 
 To repeat the checks on macOS, run the following from this directory, adjusting the PyCharm location if needed.
 
 ```sh
-BIN="/Applications/PyCharm.app/Contents/bin"
+BIN="${PYCHARM_HOME:?Set PYCHARM_HOME to your PyCharm application directory}/Contents/bin"
 "$BIN/inspect.sh" "$PWD" "$PWD/.idea/inspectionProfiles/FlightDesk.xml" \
   "$(mktemp -d)" -d "$PWD" -v2
 ```
@@ -58,3 +79,19 @@ PyCharm's FlightDesk inspection caught a missing optional stroke default on the 
 At the first finish line the old renderer removed all three rings in one frame. A new set appeared at the horizon. The clock ran continuously, yet the flight looked like nine cuts. The revised renderer puts every gate at a fixed distance on one course. The camera crosses a gate between the time its centre clears and the time its rim fades behind the pilots. The next row is already coming into focus.
 
 Codex helped trace the cut and build the comparison. The flight path uses smooth acceleration through a lane change, with a short trail sampled from that pilot's earlier positions. Reversing a turn preserves both position and velocity. The highlighted input and the scoreboard still use the selected lane immediately. Tests cover the projection at six frame rates and reversals during a turn. Separate old and new simulations matched the full score state at 18,432 gates across 2,048 scripted races. These checks do not measure device performance.
+
+## Calling the play together
+
+OpenAI Codex also assisted with Tag Team, the exhibition selector, timing checks, event handling, tests and the companion gameplay clip. The clip uses scripted key events in the game loop. Its inputs, outcomes and sounds are reproducible. It contains no claim of real player attendance or reaction. The sky, ships and rings are drawn by the game. The audio uses the existing original effects. Run `node tests/test_tag.cjs` to check role swaps, retry behavior and board isolation.
+
+## Can the people in line inherit an actual loss?
+
+The two-gate branch is tried only after the one-gate builder fails. Two coordinate changes on a fixed tape can alter all the later bonuses and deposits. Adding up two isolated gains would give the wrong answer. We rerun the complete scoring engine. An independent test accumulates uninterrupted crown runs and exhausts all nine lane pairs for each new card in the second batch.
+
+Run `node tests/test_link.cjs` and `node tests/test_rescue.cjs` from the project directory. In a second batch of 6,144 scripted races, 495 tied. The earlier engine offered a one-gate comeback on 2,625 of the 5,649 other games. This branch added 1,559 eligible two-gate handoffs. Several strategies repeatedly produced the same tapes. The counts describe simulated games and say nothing about visitor conversion. The 49-second film uses the game's handlers and renderer with timed keyboard input. The duel, two-gate remix and final score run in sequence. The fixture reached from X deliberately uses a different course layout than the film. Follow the lane colors.
+
+## A keepsake with a rematch inside
+
+The 59-second companion clip runs two isolated game sessions with scripted inputs. The first plays a full duel and invokes the save handler. The second starts with the route read from the exported HTML. The clip skips the operating system file picker. The arrows inspect a late score change before the new pair takes over. The exhibition represents no human study or event traffic.
+
+The Python build script in this edition creates a closed, playable browser file with an inline game and sound bank. The 27-character route is the only changing input in the export. The scorer reconstructs the track and both routes to find a valid opportunity. Saved copies cannot report results. The reference tests cover reconstructed scores, case selection, malicious strings, failed handoffs, role swaps and timing. Codex assisted with this edition's gameplay, tests, packaging and video. Earlier PyCharm checks are documented above.

@@ -4,13 +4,14 @@
     'use strict'
     const F = Flight, canvas = document.getElementById('field'), ctx = canvas.getContext('2d', {alpha: false})
     const controls = document.getElementById('controls'), ann = document.getElementById('ann')
-    const booth = location.hostname === '127.0.0.1' && location.port === '8749'
+    const standalone=Object.hasOwn(globalThis,'OFFLINE_CHALLENGE')
+    const booth = !standalone && location.hostname === '127.0.0.1' && location.port === '8749'
     let memory = {}, prior = '', start = 0, last = performance.now(), lastAction = last, seen = 0, prevRound = -1,
         matches = 0, dirty = true
     const cache = 'flash-nine-v1-', unsaved = new Set()
 
     function read(k) {
-        if (unsaved.has(k)) return memory[k]
+        if (standalone||unsaved.has(k)) return memory[k]
         try {
             return JSON.parse(localStorage.getItem(cache + k))
         } catch {
@@ -20,6 +21,7 @@
 
     function write(k, v) {
         memory[k] = v
+        if(standalone)return true
         try {
             localStorage.setItem(cache + k, JSON.stringify(v));
             unsaved.delete(k);
@@ -57,7 +59,7 @@
 // gate outcomes, never raw moves, timestamps, contacts or personal identifiers.
     let relay = null, nextUpdate = 0, expires = 0
     try {
-        if (location.protocol !== 'file:' && typeof BroadcastChannel === 'function') {
+        if (!standalone && location.protocol !== 'file:' && typeof BroadcastChannel === 'function') {
             relay = new BroadcastChannel('flash-nine:' + location.pathname.replace(/index\.html$/, ''))
             relay.onmessage = ({data: msg}) => {
                 if (u.page !== 'board') return
@@ -106,50 +108,86 @@
         return [rnd(), rnd()].map(n => Number(n).toString(16).padStart(8, '0')).join('')
     }
 
+    // Two pilots can press different buttons between animation frames.
+    // Keep simultaneous steering, discard actions from a departed screen.
+    let screenEpoch=0
     function page(name) {
+        screenEpoch++
         u.page = name;
         u.hover = null;
         lastAction = performance.now();
         dirty = true
     }
 
-    let exhibition=0,turn=0
+    let exhibition=0,turn=0,deckStart
     function offer(){
-        u.offer=null
+        // An unranked warm-up does not replace the last ranked puzzle.
         if(u.rush.practice)return
-        const c=Flip.build(Flip.record(u.rush),u.rush.seed,'LAST RACE')
+        u.offer=null
+        const tape=Flip.record(u.rush)
+        const c=Flip.build(tape,u.rush.seed,'LAST RACE')||Flip.rescue(tape,u.rush.seed)
         if(c)u.offer=c
     }
 
-    function openCall(first){
+    function openCall(first,team=false,showcase=null){
         const priorCall=u.call
         const won=!!(!first&&priorCall&&priorCall.pick>=0&&priorCall.landing?.won)
         const retry=!first&&!won
-        const last=first&&u.offer
+        const last=first&&(showcase||u.offer)
         const index=retry?priorCall.index:exhibition
-        const challenge=retry?priorCall.challenge:last||Flip.demo(index)
+        if(index>0&&!retry&&!last&&deckStart===undefined)deckStart=rnd()%(Flip.deckSize/3)
+        const challenge=retry?priorCall.challenge:last||Flip.draw(index,deckStart)
+        const attempts=retry?priorCall.attempts+Number(priorCall.landing.match):1
         if(!retry&&!last)exhibition++
         const chain=first||priorCall.chain===3?0:priorCall.chain
-        u.call={challenge,index,pick:-1,chain,limit:Flip.windowMs(chain),age:0,landing:null}
+        // A tag turn has two owners. Only a completed win passes the baton.
+        const tag=first?team:priorCall.tag
+        const caller=!tag?0:first?1:won?1-priorCall.caller:priorCall.caller
+        u.call={tag,caller,pilot:tag?1-caller:0,committed:false,challenge,index,attempts,pick:-1,chain,limit:Flip.windowMs(chain),age:0,landing:null}
         turn=performance.now()
         nextUpdate=0
         page('call')
         fx('launch')
     }
-    function callAction(key){
+    function takeFlight(challenge) {
+        if(!challenge)return
+        u.ticket={challenge,gate:0,playing:true,age:0,notice:'',standalone}
+        page('pocket')
+    }
+    // Playback reconstructs outcomes, never the timing of individual inputs.
+    function inspectGate(delta) {
+        const z=u.ticket
+        z.gate=Math.max(0,Math.min(8,z.gate+delta))
+        z.age=z.gate*1020
+        z.playing=false
+        z.notice=''
+    }
+    function callAction(key,now){
         const v=u.call
         if(u.page!=='call'||!v)return
+        // Use the same bounded event timestamp as a ranked turn.
+        const elapsed=now-turn
+        if(elapsed<0)return
+        if((v.pick<0&&elapsed>=30000)||(v.landing&&elapsed>=12500))return home()
         if(v.pick>=0&&!v.landing&&/^aim[0-2]$/.test(key)){
-            const dt=performance.now()-turn
-            if(dt>=0&&dt<v.limit)Crown.steer(v.flight,dt,0,Number(key[3]))
+            const dt=elapsed
+            // No preselection from a button held over from the card view.
+            if(dt>=0&&dt<v.limit&&(!v.tag||(!v.committed&&v.age>0))){
+                Crown.steer(v.flight,dt,0,Number(key[3]))
+                if(v.tag){
+                    v.committed=true
+                    nextUpdate=0
+                    fx('pass')
+                }
+            }
             return
         }
         if(key==='nextCase'&&v.landing&&v.age>=2150)return openCall(false)
         if(v.pick!==-1||!/^pick[0-2]$/.test(key))return
         v.pick=Number(key[4])
-        v.flight=Flip.runway(v.challenge,v.pick)
+        v.flight=Flip.runway(v.challenge,v.pick,!!v.challenge.opener)
         v.jet=Crown.position(v.flight,0,0)
-        v.age=0;turn=performance.now();nextUpdate=0
+        v.age=0;turn=performance.now();nextUpdate=0;screenEpoch++;u.hover=null
         fx('pass')
     }
 
@@ -159,15 +197,31 @@
         if(q.pick>=0&&!q.landing){
             q.jet=Crown.position(q.flight,0,Math.min(q.limit,q.age))
             if(q.age>=q.limit){
-                q.landing=Flip.land(q.challenge,q.pick,q.jet.lane)
+                if(q.challenge.opener&&q.firstLane===undefined){
+                    // A handoff must begin on a visible frame. Retire every stale button.
+                    q.firstLane=q.jet.lane
+                    q.firstOK=q.firstLane===q.flight.target
+                    const p=q.challenge
+                    const firstMove=Flip.move(p,p.opener,q.firstLane)
+                    q.remaining=Flip.score(Flip.replace(p.choices,p.opener.i,firstMove),p.seed).lead
+                    q.flight=Flip.runway(q.challenge,q.pick)
+                    q.jet=Crown.position(q.flight,0,0)
+                    q.committed=false
+                    if(q.tag)q.pilot=q.caller
+                    q.age=0;turn=now;screenEpoch++;u.hover=null
+                    nextUpdate=0;dirty=true
+                    fx(q.firstOK?'launch':'miss')
+                }else{
+                q.landing=Flip.settle(q.challenge,q.pick,q.jet.lane,q.firstLane)
                 q.chain=q.landing.won?q.chain+1:0
                 q.age-=q.limit;turn+=q.limit
                 fx(q.landing.match?'launch':'miss')
+                }
             }
         }else if(q.landing&&before<2150&&q.age>=2150){
             fx(q.landing.won?'perfect':'miss')
         }
-        if(q.age>(q.pick<0?30000:12500)){
+        if(q.age>=(q.pick<0?30000:12500)){
             home()
         }else if(relay&&now>=nextUpdate){
             const {flight,...view}=q
@@ -326,13 +380,48 @@
         dirty = true
         if (/^lane[012]$/.test(key) && u.mode !== 'duel') return tap(0, +key[4], now)
         if (/^hit[01][012]$/.test(key)) return tap(+key[3], +key[4], now)
-        if(/^(pick|aim)[0-2]$/.test(key)||key==='nextCase')return callAction(key)
+        if(/^(pick|aim)[0-2]$/.test(key)||key==='nextCase')return callAction(key,now)
         switch (key) {
+            case 'pocket':
+                if(u.page==='home')takeFlight(u.offer||u.keepsake||Pocket.example())
+                else if(u.page==='end'&&u.rush&&!u.rush.practice&&u.offer)takeFlight(u.offer)
+                break
+            case 'inspectPrev':
+            case 'inspectNext':
+                if(u.page==='pocket')inspectGate(key==='inspectPrev'?-1:1)
+                break
+            case 'inspectPlay':
+                if(u.page==='pocket'){
+                    const z=u.ticket
+                    if(!z.playing&&z.gate===8){z.age=0;z.gate=0}
+                    z.playing=!z.playing;z.notice=''
+                }
+                break
+            case 'carry':
+                if(u.page==='pocket'&&!standalone){
+                    const token=Pocket.pack(u.ticket.challenge)
+                    try{
+                        if(!token||typeof globalThis.downloadRace!=='function')throw Error('Unavailable')
+                        globalThis.downloadRace(token)
+                        u.ticket.notice='DOWNLOAD REQUESTED    /    OPEN THE HTML FILE TO PLAY'
+                    }catch{
+                        u.ticket.notice='SAVE UNAVAILABLE    /    PLAY HERE WITH C OR V'
+                    }
+                }
+                break
+            case 'double':
+                if(u.page==='home')openCall(true,true,Flip.rescue(['GGBBBBBBB','BGGGBGGGG'],758,'PRACTICE'))
+                break
+            case 'tag':
             case 'call':
-                if(u.page==='home'||(u.page==='end'&&u.rush&&!u.rush.practice))openCall(true)
+                if(u.page==='pocket'){
+                    openCall(true,key==='tag',u.ticket.challenge)
+                    break
+                }
+                if(u.page==='home'||(u.page==='end'&&u.rush&&!u.rush.practice))openCall(true,key==='tag')
                 break
             case 'raceNow':
-                if(u.page==='call'){
+                if(u.page==='call'&&u.call?.landing&&u.call.age>=2150){
                     home()
                     u.practice=false;u.mode='bot';page('setup')
                 }
@@ -416,9 +505,12 @@
         down.add(e.code)
         let k = e.key.toLowerCase(), id
         if (k === 'escape') id = u.page === 'play' ? (u.paused ? 'resume' : 'pause') : 'back'
-        else if ((k === 'enter' || k === ' ') && e.target.tagName === 'BUTTON') id = e.target.dataset.id
+        else if ((k === 'enter' || k === ' ') && e.target.tagName === 'BUTTON') {
+            if(e.target.screenEpoch!==screenEpoch)return
+            id = e.target.dataset.id
+        }
         else if (u.page === 'home') id = ({
-            c:'call','3':'bot','4':'raid',
+            p:'pocket',c:'call',v:'tag',x:'double','3':'bot','4':'raid',
             '1': 'solo',
             '2': 'duel',
             e: 'echo',
@@ -429,11 +521,14 @@
             f: 'full'
         })[k]
         else if (u.page === 'setup') id = ({' ': 'fly', enter: 'fly', t:'coach', a: 'name0', j: 'name1'})[k]
+        else if(u.page==='pocket') id=({c:'call',v:'tag',s:'carry',arrowleft:'inspectPrev',arrowright:'inspectNext',' ':'inspectPlay'})[k]
         else if (u.page === 'call') {
-            if('asd'.includes(k)&&k.length===1)id=(u.call.pick===-1?'pick':'aim')+'asd'.indexOf(k)
+            const selecting=u.call.pick===-1
+            const chars=(selecting?u.call.caller:u.call.pilot)?'jkl':'asd'
+            if(k.length===1&&chars.includes(k))id=(selecting?'pick':'aim')+chars.indexOf(k)
             else id=({'3':'raceNow',' ':'nextCase',enter:'nextCase'})[k]
         }
-        else if (u.page === 'end') id = ({c:'call',' ': 'retry', enter: 'retry', r: 'watch', t:'graduate', n: 'menu'})[k]
+        else if (u.page === 'end') id = ({p:'pocket',c:'call',v:'tag',' ': 'retry', enter: 'retry', r: 'watch', t:'graduate', n: 'menu'})[k]
         else if (u.page === 'play') {
             if (k === 'p' || (k === ' ' && u.paused)) id = u.paused ? 'resume' : 'pause'
             else {
@@ -456,8 +551,23 @@
     }
 
     addEventListener('blur', away);
+    let hiddenFlight=null
     document.addEventListener('visibilitychange', () => {
-        if (document.hidden) away()
+        if (document.hidden) {
+            away()
+            if(u.page==='call'&&u.call?.pick>=0&&!u.call.landing&&!hiddenFlight){
+                hiddenFlight={call:u.call,at:performance.now()}
+            }
+        } else if(hiddenFlight){
+            const {call,at}=hiddenFlight
+            hiddenFlight=null
+            if(u.page==='call'&&call===u.call){
+                const gap=performance.now()-at
+                if(gap>=45000)home()
+                else turn+=Math.max(0,gap)
+                dirty=true
+            }
+        }
     })
     addEventListener('storage', e => {
         if(e.key===cache+'crown'){u.crownTable=dailyCrown();dirty=true}
@@ -469,23 +579,26 @@
     })
 
     function sync(list) {
-        const shape = list.map(b => b.key + b.name + b.x).join('|')
+        const epoch=screenEpoch
+        const report=u.page==='pocket'?'|'+u.ticket.gate+'|'+u.ticket.notice:''
+        const shape = epoch+report+'|'+list.map(b => b.key + b.name + b.x).join('|')
         if (prior === shape) return
         prior = shape;
         controls.replaceChildren()
         for (let v of list) {
             const b = document.createElement('button');
             b.dataset.id = v.key;
+            b.screenEpoch=epoch
             b.setAttribute('aria-label', v.name)
             b.style.cssText = 'left:' + v.x / 16 + '%;top:' + v.y / 9 + '%;width:' + v.w / 16 + '%;height:' + v.h / 9 + '%'
             b.addEventListener('pointerdown', e => {
-                if (e.button === 0) {
+                if (e.button === 0 && epoch===screenEpoch) {
                     e.preventDefault();
                     action(v.key, eventTime(e))
                 }
             })
             b.addEventListener('click', e => {
-                if (!e.detail) action(v.key)
+                if (!e.detail && epoch===screenEpoch) action(v.key)
             })
             b.addEventListener('pointerenter', () => {
                 u.hover = v.key;
@@ -498,11 +611,12 @@
             controls.append(b)
         }
         ann.textContent = ({
-            home: 'Flash Nine. C for Steal the Win. Fly through nine linked gates. Press 3 to race the CPU or 4 for a crown duel. Press 1 for classic solo or 2 for a classic duel.',
+            pocket:u.ticket?('Pocket race. '+u.ticket.challenge.source+'. Down '+(-u.ticket.challenge.base.lead)+'. Gate '+(u.ticket.gate+1)+'. '+u.ticket.challenge.base.rows[u.ticket.gate].map((r,i)=>(i?'Rival':'Blue')+' '+r.what+', bank '+r.bank+', cargo '+r.load).join('. ')+'. Use left and right arrows. C solo or V for two. '+u.ticket.notice):'',
+            home: 'Flash Nine. P to review a pocket race. C for Steal the Win. V for Tag Team with a friend. X for a two-gate relay. Fly through nine linked gates. Press 3 to race the CPU or 4 for a crown duel. Press 1 for classic solo or 2 for a classic duel.',
             setup: u.mode==='bot'?'Space to race. T for unranked practice. Steer with A S D.':'Press space to launch. A S D and J K L.',
             play: u.paused ? 'Paused. Press P to resume.' : u.rush?'Steer into a crown alone or bank at the cyan diamond.':'Tap the gold lane when the two rings meet.',
             end: u.rush ? 'Crown Run complete. '+u.grid.pilots.map(p=>p.name+' '+p.bank).join(', ') : 'Flight complete. ' + u.run?.players.map((p, i) => p.name + ' ' + F.result(u.run, i).points).join(', '),
-            call: u.call?(u.call.pick<0?'Steal the win. Change only one gate. Down by '+(-u.call.challenge.base.lead):u.call.landing?'New margin '+u.call.landing.after.lead:'Fly the highlighted gate using A, S or D'):'',
+            call: (u.call?.tag||u.call?.challenge.opener)?Flip.signal(u.call):u.call?(u.call.pick<0?'Steal the win. Change only one gate. Down by '+(-u.call.challenge.base.lead):u.call.landing?'New margin '+u.call.landing.after.lead+'. '+Flip.coach(u.call):'Fly the highlighted gate using A, S or D'):'',
             board: 'Daily leaderboard'
         })[u.page]
     }
@@ -516,6 +630,15 @@
         if (document.hidden) return
         u.idle = now - lastAction
         if ((u.page === 'end' && u.idle > 15000) || (u.page === 'setup' && u.idle > 30000) || (u.paused && u.idle > 45000)) action('menu')
+        if(u.page==='pocket'){
+            if(!standalone&&u.idle>=60000)home()
+            else if(u.ticket.playing){
+                const z=u.ticket
+                z.age+=Math.min(Math.max(dt,0),500)
+                z.gate=Math.min(8,Math.floor(z.age/1020))
+                if(z.age>=9180)z.playing=false
+            }
+        }
         if(u.page==='call')advanceCall(now)
         if (!u.paused) u.clock += minDelta(dt)
         if (u.page === 'play' && !u.paused) {
@@ -585,5 +708,10 @@
         if (u.page === 'board' || u.page === 'home' && u.table.day !== F.day()) void refresh()
     }, 1000)
     if (u.page === 'board') void refresh()
+    if(standalone){
+        u.keepsake=Pocket.load(globalThis.OFFLINE_CHALLENGE)
+        if(u.keepsake)takeFlight(u.keepsake)
+    }else if(location.hash==='#pocket')action('pocket')
+    else if(location.hash==='#relay')action('double')
     requestAnimationFrame(tick)
 })()

@@ -1,0 +1,302 @@
+<!doctype html><html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; frame-src 'self' file:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Flash Nine · Crowd Final</title>
+<style>
+*{box-sizing:border-box}body{--ice:#74e8ff;--hot:#ff9a71;--sun:#ffe479;--mint:#77ffd1;--dim:#b3c4e0;--edge:#374f75;--base:#070f26;--team:var(--ice);margin:0;min-height:100vh;background:radial-gradient(ellipse 58% 72% at 75% 30%,#193b76,transparent),linear-gradient(128deg,#09122c,#081937 56%,#050b1e);color:#f6faff;font:16px/1.42 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+body.orange{--team:var(--hot)}button,a,input{font:inherit;color:inherit}button,a{cursor:pointer;touch-action:manipulation}
+button,a.link,input{border:1px solid #59709a;border-radius:11px;background:#112445;display:inline-flex;align-items:center;justify-content:center;min-height:45px;text-decoration:none;padding:9px 16px;font-weight:730}a{color:var(--ice)}button:hover:not(:disabled),a.link:hover{border-color:var(--ice);filter:brightness(1.15)}
+button:disabled{opacity:.47;cursor:default}button.sun{background:var(--sun);color:#081b38;border-color:var(--sun)}
+:focus-visible{outline:3px solid white;outline-offset:4px}button:active:not(:disabled){transform:translateY(2px)}
+[hidden]{display:none!important}p,h1,h2,figure{margin:0}p{color:var(--dim)}.wrap{max-width:1150px;margin:auto;padding:0 32px 34px}
+header,.strip,.row,footer,.bar,.seatline{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}header{min-height:80px;border-bottom:1px solid var(--edge);padding:12px 0}
+.brand{font-size:25px;font-weight:950;letter-spacing:-1.6px;font-style:italic}.brand em{color:var(--ice)}
+small,.tag,.mode{font-size:12px;letter-spacing:1.45px;font-weight:800;text-transform:uppercase}.mode{color:var(--mint)}.mode:before{content:"";display:inline-block;height:8px;width:8px;border-radius:50%;background:currentColor;box-shadow:0 0 16px;margin-right:9px}
+.mode.warn,#message{color:#ffb695}#message:empty{display:none}#message{margin-top:15px;font-weight:650}
+#host{padding:16px 0;border-bottom:1px solid var(--edge)}#host p{font-size:14px;margin-top:8px}.strip{justify-content:flex-start;gap:9px}input{color:var(--sun);font:700 20px ui-monospace,monospace;letter-spacing:2px;width:135px;text-align:center;background:#040c20}
+#host label{font-size:13px;color:var(--dim);font-weight:750}#host select{color:white;background:#152e58;padding:10px;border-radius:10px;font:650 15px system-ui;border:1px solid #59709a;min-height:45px}
+main{display:grid;grid-template-columns:1fr 1.15fr;gap:55px;align-items:center;padding:29px 0 30px}.lead{position:relative;min-width:0}
+h1{font-weight:920;font-style:italic;letter-spacing:-.056em;line-height:.98;font-size:clamp(42px,5vw,72px);margin:17px 0;color:var(--team);text-transform:uppercase;text-wrap:balance}
+#cue{font-size:clamp(15px,1.5vw,19px);color:#e8efff;max-width:38ch;line-height:1.45}
+#trace{max-height:175px;margin:2px 0;width:100%;height:auto;overflow:visible}#trace .jet{animation:drift 4s ease-in-out infinite alternate;transform-origin:center}#trace .delay{animation-delay:-3s}
+@keyframes drift{0%{translate:-4px 0}100%{translate:9px -6px}}@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+.tag{color:var(--sun)}#score{font-size:18px;font-weight:780;display:flex;align-items:baseline;gap:16px;margin:12px 0}#score strong{font-size:25px;color:var(--ice)}#score strong+strong{color:var(--hot)}
+details{margin-top:16px;border-top:1px solid var(--edge);padding-top:12px}summary{cursor:pointer;font-weight:720;color:var(--ice)}details p{font-size:15px;margin-top:8px}
+.deck{padding:20px;background:#081633cc;border:1px solid #5273a4;border-radius:22px;box-shadow:0 18px 70px #0002}#tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:16px 0}
+.tile{position:relative;display:grid;justify-items:center;min-height:109px;padding:8px 3px;background:linear-gradient(160deg,#1a325a,#0d1c37);border:2px solid #3b557e;border-radius:14px;line-height:1.22}
+.tile .no{position:absolute;top:8px;left:9px;color:var(--dim);font:700 13px ui-monospace,monospace}
+.icon{height:33px;width:36px;display:block}.tile strong{font-size:17px;font-weight:840}.tile span:last-child{color:#c2d4ef;font-size:13px;font-weight:600}
+.tile[aria-pressed=true]{background:#143c49;border-color:var(--mint)}.tile[aria-pressed=true]:after{content:'✓';color:var(--mint);position:absolute;right:7px;top:5px;font-size:18px;font-weight:900}
+.gold{color:var(--sun)}.bank{color:var(--mint)}.bar{gap:10px;flex-wrap:nowrap}.bar button{min-height:52px}#lock{flex:1;font-size:18px}#note{font-size:14px;margin-top:13px}#count{color:var(--sun);font-size:16px;font-weight:800}
+#wait,#empty{text-align:center;padding:52px 16px}.big{font-size:66px;line-height:1.15;color:var(--sun);font-weight:900;letter-spacing:-3px;margin:10px auto}
+#wait p{max-width:30ch;margin:12px auto 22px}#seat{display:inline-block}#winners{max-height:360px;overflow:auto;margin-top:13px}
+.seatline{display:grid;grid-template-columns:36px minmax(63px,1fr) 1.4fr 70px;padding:12px 9px;border-top:1px solid var(--edge);gap:6px;font-size:15px}
+.seatline.mine{background:#234367}.seatline.win{color:var(--sun)}.seatline strong{text-align:right;font-size:20px}.seatline button{min-height:36px;padding:5px 7px;font-size:15px}
+#review{border-top:1px solid var(--edge);padding-top:12px;margin-top:12px;font-size:15px}#review b{color:var(--mint)}
+#actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap}footer{border-top:1px solid var(--edge);padding-top:17px;color:var(--dim);font-size:14px}#reveal{background:var(--mint);border-color:var(--mint);color:#06172b}
+iframe{border:0;width:100%;aspect-ratio:16/9;display:block;margin:13px auto}#flight{padding:8px 0 0}#flight p{font-size:14px}
+@media(max-width:830px){main{grid-template-columns:1fr;gap:17px;padding:21px 0}.wrap{max-width:570px;padding:0 16px 24px}header{min-height:58px}.deck{padding:14px}#trace{display:none}.brand{font-size:20px}.mode{font-size:10px;letter-spacing:.7px}h1{font-size:38px;margin:8px 0}#score{margin:8px 0 0;gap:12px}#score strong{font-size:19px}#cue{max-width:none}.tile{min-height:98px}.tile strong{font-size:15px}.tile .no{font-size:11px;left:5px;top:6px}.tile span:last-child{font-size:12px}.icon{height:27px;width:28px}#tiles{gap:7px;margin:11px 0}.strip{gap:7px}#host button,#host a.link,#host input{font-size:14px;padding:8px 11px;min-height:43px}#host input{width:111px}details{margin-top:11px;padding-top:8px}#host select{font-size:13px}.seatline{font-size:13px;grid-template-columns:27px 1fr 1fr 59px}.seatline strong{font-size:16px}.deck small{font-size:11px}.tile[aria-pressed=true]:after{font-size:15px;right:3px}}
+@media(max-width:375px){.wrap{padding:0 9px 22px}.tile{min-height:89px}.brand{font-size:18px}.tile .no{font-size:10px}.icon{width:24px}.deck{padding:11px}.bar button{padding:9px 11px}}
+</style>
+<div class=wrap>
+<header><div class=brand>FLASH <em>NINE</em>　/　CROWD FINAL</div><span id=mode class=mode>Local rehearsal</span></header>
+<section id=host hidden aria-label="Booth controls">
+<div class=row><div class=strip id=setup>
+<label for=code>Race</label><input id=code value="0022341" inputmode=numeric maxlength=7 autocomplete=off aria-label="Seven digit race">
+<select id=fixture aria-label="Practice race"><option value="0022341">Film race</option><option value="0002112">Twin 1A</option><option value="0002794">Twin 1B</option><option value="0001936">Twin 2A</option><option value="0002090">Twin 2B</option></select>
+<button id=captured hidden>Use last race</button><button class=sun id=open>Open round</button></div>
+<div id=actions><button id=race>Fly a new race</button><button id=reveal hidden>Reveal scores</button><a class=link id=join target="_blank" rel="noopener" hidden>Open fan screen ↗</a></div></div>
+<p id=hostnote></p><div id=flight hidden><p>Finish nine gates. The booth keeps the code until you open the next round.</p><div id=pit></div></div>
+</section>
+<p id=message role=alert></p>
+<details id=previous hidden><summary id=lastlabel>Previous results</summary><div id=history style="max-height:210px;overflow:auto"></div></details>
+<main>
+<div class=lead>
+<div class=tag id=tag>THE CROWD GETS THE LAST MOVE</div>
+<h1 id=head>Turn a loss around.</h1><p id=cue>Play the race from the other side. Find the smallest change that puts your jet in front.</p>
+<svg id=trace viewBox="0 0 480 160" fill="none" aria-hidden="true"><defs>
+<linearGradient id=t1><stop stop-color="#43d7ff" stop-opacity="0"/><stop offset="1" stop-color="#73ebff"/></linearGradient>
+<linearGradient id=t2><stop stop-color="#ff994f" stop-opacity="0"/><stop offset="1" stop-color="#ffbd72"/></linearGradient>
+<path id=plane d="M-55 -8L-38 -5L-59 -34L-49 -35L-14 -14L27 -10L55 0L27 10L-14 14L-49 35L-59 34L-38 5L-55 8Z"/>
+<g id=body><use href="#plane" stroke="#f2faff" stroke-width="2"/><path d="M-21 -3L9 -7L38 0L9 7L-21 3Z" fill="#edfeff"/><path d="M-7 0L10 -4L22 0L10 4Z" fill="#101f3d"/><path d="M-46 -30L-30 -6L-5 -9ZM-46 30L-30 6L-5 9Z" fill="#0a2869"/></g></defs>
+<g stroke="#77b6ff" opacity=".26" stroke-dasharray="3 9"><path d="M0 40H468M0 80H460M0 120H460"/></g>
+<g class=jet><path d="M0 117L317 44" stroke="url(#t1)" stroke-width="14"/><path d="M0 130L316 51" stroke="url(#t1)" stroke-width="3"/><use href="#body" fill="#19bfff" transform="translate(367 34) rotate(-12) scale(.91)"/></g>
+<g class="jet delay"><path d="M18 54L209 110" stroke="url(#t2)" stroke-width="10"/><path d="M5 43L217 105" stroke="url(#t2)" stroke-width="3"/><use href="#body" fill="#ff8055" transform="translate(256 120) rotate(16) scale(.8)"/></g></svg>
+<div id=score></div>
+<details><summary>How do the points work?</summary><p><b class=bank>Bank</b> saves your cargo plus 100. <b class=gold>Gold</b> adds 200 to cargo, then 260, 320 and finally 380 for every further pickup in the streak. Banking ends a streak.</p>
+<p>When both pilots chase gold, both drop their cargo and streak. The pilot with fewer saved points gets 250. Equal banks get nothing extra. The final gate saves remaining cargo.</p></details>
+</div>
+<section class=deck aria-label="Crowd board">
+<div class=row><small id=state aria-live=polite>Before the round</small><span id=count>0 locked</span></div>
+<div id=empty><p id=intro>Start with the film race or fly a new one.</p></div>
+<p id=mine style="font-size:14px;margin-top:6px"></p><div id=play hidden><div id=tiles></div>
+<div class=bar><button id=clear>Reset</button><button id=lock class=sun disabled>Lock picks</button></div><p id=note aria-live=polite></p></div>
+<div id=wait hidden><small>Answer locked</small><div id=seat class=big></div><p id=keep>Results appear here when the host reveals the round.</p><button id=pass hidden>Pass to next fan →</button></div>
+<div id=finish hidden><h2 id=winner></h2><p id=outcome></p><div id=winners></div><p id=review></p></div>
+</section>
+</main>
+<footer><span id=privacy></span><a id=classic href="Crowd-Run.html">Play Flash Nine ↗</a></footer></div>
+<script>
+const CONFIG=/*CONFIG*/null
+
+</script><script>
+;(()=>{
+'use strict'
+const local=!CONFIG, host=local||CONFIG.mode==='desk'
+const $=id=>document.getElementById(id)
+const put=(id,v)=>{$(id).textContent=v}
+const show=(id,on)=>{$(id).hidden=!on}
+const devices=new Map()
+const memoryKey='flashNineRounds-'+(CONFIG?.mode||'demo')
+if(!local)try{
+ for(const [turn,nums]of JSON.parse(sessionStorage.getItem(memoryKey)||'[]'))
+    if(typeof turn==='string'&&Array.isArray(nums))devices.set(turn,nums.filter(n=>Number.isInteger(n)&&n>0&&n<=128))
+}catch{}
+function keep(id,n){
+ const list=devices.get(id)||[]
+ if(!list.includes(n))list.push(n)
+ devices.set(id,list)
+ if(devices.size>2)devices.delete(devices.keys().next().value)
+ if(!local)try{sessionStorage.setItem(memoryKey,JSON.stringify([...devices]))}catch{}
+}
+const rand=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,'0')).join('')
+let seat=rand()
+if(!local){
+  try{
+    const key='flashNineSeat-'+CONFIG.mode
+    const prev=sessionStorage.getItem(key)
+    if(prev&&/^[0-9a-f]{32}$/.test(prev))seat=prev
+    sessionStorage.setItem(key,seat)
+  }catch{}
+}
+let round=null, mask=0, version=0, busy=false, polling=false, online=true, lastRace=''
+const bits=m=>m.toString(2).replaceAll('0','').length
+const gateNames=m=>[1,2,3,4,5,6,7,8,9].filter(g=>m>>(g-1)&1).join(' + ')
+const plus=n=>n>0?'+'+n:String(n)
+const position=n=>'Seat '+String(n).padStart(2,'0')
+const suffix=n=>n===1?'':'s'
+function status(ok){
+ online=ok
+ $('mode').classList.toggle('warn',!online)
+ put('mode',local?'Pass & play · offline':!online?'Reconnecting…':host?'Booth desk · live':'Fan seat · live')
+}
+function active(){return round&&round.puzzle&&!round.shown}
+function canPlay(){return active()&&!round.mine}
+function buttons(){
+ const lock=busy||!online||!round
+ $('open').disabled=lock||!!active()
+ $('reveal').disabled=lock||!active()
+ $('lock').disabled=lock||!canPlay()||bits(mask)!==round.puzzle.limit
+ $('pass').disabled=lock
+}
+function banner(){
+ if(!host)return
+ const ready=lastRace?'Latest finish '+lastRace+'. '+(active()?'':'Next race '+$('code').value+'. '):''
+ put('hostnote',ready+(local?'Pass one screen between fans. Each lock hides the picks until reveal.':'Fans join at '+CONFIG.url+'   ·   Open on another screen. Only the desk controls the reveal.'))
+}
+function tile(g){
+ const c=round.puzzle,i=g-1
+ const own=!!(((c.side?c.orange:c.blue)^mask)>>i&1),other=!!((c.side?c.blue:c.orange)>>i&1),changed=!!(mask>>i&1)
+ const b=$('g'+g),a=own?'Gold':'Bank',r=other?'Gold':'Bank'
+ b.setAttribute('aria-pressed',String(changed))
+ b.setAttribute('aria-label','Gate '+g+' '+a+' vs '+r+(changed?', flipped':''))
+ b.innerHTML='<span class=no>0'+g+'</span><svg class="icon '+(own?'gold':'bank')+'" viewBox="0 0 36 32" aria-hidden="true">'+
+ (own?'<path fill="currentColor" d="M2 5L11 14L18 3L25 14L34 5L29 24H7ZM7 26H29V29H7Z"/>':'<path fill="none" stroke="currentColor" stroke-width="4" d="M18 3L31 16L18 29L5 16Z"/><path fill="currentColor" d="M18 10L24 16L18 22L12 16Z"/>')+'</svg><strong class="'+(own?'gold':'bank')+'">'+a.toUpperCase()+'</strong><span>vs '+r+'</span>'
+}
+function updatePicks(warning){
+ const n=bits(mask),left=round.puzzle.limit-n
+ put('note',warning||(left?'Flip '+left+' more gate'+suffix(left)+'. Your opponent repeats the original route.':'Ready. Tap a lit gate to undo. Lock once for this round.'))
+ put('lock','Lock picks · '+n+'/'+round.puzzle.limit)
+ $('clear').disabled=!mask||busy
+ buttons()
+}
+function select(g){
+ if(!canPlay()||busy)return
+ const m=mask^(1<<(g-1))
+ if(bits(m)>round.puzzle.limit)return updatePicks('You are out of flips. Tap a lit gate to undo.')
+ mask=m
+ tile(g);updatePicks()
+}
+for(let i=1;i<=9;i++){
+ const el=document.createElement('button')
+ el.className='tile';el.id='g'+i;el.onclick=()=>select(i)
+ $('tiles').append(el)
+}
+function reveal(){
+ const rows=round.board,c=round.puzzle
+ const mine=rows.find(r=>r.seat===round.mine?.seat)
+ const ours=devices.get(round.turn)||[]
+ const first=rows[0],top=rows.filter(r=>r.rank===1)
+ put('winner',!first?'No picks':first.margin<=0?'The lead survived':top.length===1?position(first.seat)+' wins':top.length+' seats share first')
+ put('outcome',(first?'Top margin '+plus(first.margin)+'. ':'')+'Best possible '+plus(c.target)+' at '+gateNames(round.best)+'.')
+ if(mine)put('cue',position(mine.seat)+' · #'+mine.rank+' of '+rows.length+' · '+plus(mine.margin)+' points. '+(mine.margin===c.target?'A perfect rescue.':mine.margin>0?'You flipped the result.':'Your jet needs a different line.'))
+ const summary=r=>{put('review',position(r.seat)+' flipped '+gateNames(r.mask)+'. '+(c.side?'Orange':'Blue')+' scored '+r.left+' to '+r.right+' ('+plus(r.margin)+'). '+(r.margin===c.target?'Best possible.':(c.target-r.margin)+' points below the best line.'))}
+ $('winners').replaceChildren()
+ for(const r of rows){
+   const line=document.createElement('div')
+   line.className='seatline'+(r.rank===1?' win':'')+(ours.includes(r.seat)?' mine':'')
+   line.innerHTML='<b>#'+r.rank+'</b><span>'+position(r.seat)+(ours.includes(r.seat)?' *':'')+'</span><button aria-label="Inspect seat '+r.seat+' gates">'+gateNames(r.mask)+'</button><strong>'+plus(r.margin)+'</strong>'
+   line.querySelector('button').onclick=()=>summary(r)
+   $('winners').append(line)
+ }
+ if(first)summary(mine||first);else put('review','The host can now open another race.')
+}
+function display(next){
+ const old=round
+ round=next
+ put('count',round.count+' locked')
+ if(old&&old.turn===round.turn&&old.shown===round.shown&&old.mine?.seat===round.mine?.seat){buttons();return}
+ mask=0
+ const prev=round.previous
+ show('previous',!!prev)
+ if(prev){
+   const owned=devices.get(prev.turn)||[]
+   const summary=prev.board.filter(r=>owned.includes(r.seat)).map(r=>position(r.seat)+' #'+r.rank+' ('+plus(r.margin)+')').join(' · ')
+   put('lastlabel','Round '+prev.number+' · '+prev.code+' · '+(summary||'Last results')+' · Full list')
+   put('history',prev.board.map(r=>'#'+r.rank+' '+position(r.seat)+' '+plus(r.margin)+' at '+gateNames(r.mask)).join('  /  ')||'No picks')
+ }
+ if(round.mine)keep(round.turn,round.mine.seat)
+ const ours=devices.get(round.turn)||[]
+ put('mine',ours.length?'This screen *   '+ours.map(position).join(', '):'')
+ const c=round.puzzle
+ show('setup',host&&!active());show('reveal',host&&active())
+ show('play',!!canPlay());show('wait',!!active()&&!!round.mine);show('finish',round.shown);show('empty',!c)
+ banner();buttons()
+ if(!c){put('intro',host?'Use the film race, pick a twin or fly your own.':'Waiting for the host to open a race. No refresh needed.');return}
+ document.body.classList.toggle('orange',!!c.side)
+ put('tag','Round '+round.number+'   /   '+c.code+'   /   '+['Two pilots','Auto bank used','Vs CPU'][c.kind])
+ put('head',round.shown?'The reveal':(c.scores[0]===c.scores[1]?'Break the tie':c.side?'Rescue Orange':'Rescue Blue'))
+ put('cue',round.shown?'Everyone played the same race. Select a set of gates to check the finish.':'Play '+(c.side?'Orange':'Blue')+'. Flip '+c.limit+' gate'+suffix(c.limit)+' to get ahead. Can you reach +'+c.target+'?')
+ $('score').innerHTML='<strong>Blue '+c.scores[0]+'</strong><strong>Orange '+c.scores[1]+'</strong>'
+ put('state',round.shown?'Final standings':round.mine?'Waiting for reveal':'Tap to flip · 1 through 9')
+ if(round.shown){reveal();return}
+ if(round.mine){put('seat',position(round.mine.seat));return}
+ for(let i=1;i<=9;i++)tile(i)
+ updatePicks()
+}
+async function request(action,extra={}){
+ if(busy||action==='watch'&&polling)return
+ const read=action==='watch',seq=++version
+ if(read)polling=true;else{busy=true;put('message','');buttons()}
+ const data={seat,action,...extra}
+ if(action==='switch')data.action='watch'
+ else if(!read)data.turn=round.turn
+ if(action==='open'||action==='show')data.desk=CONFIG?.control
+ const controller=new AbortController()
+ const timer=setTimeout(()=>controller.abort(),4000)
+ try{
+   let r
+   if(local)r=offline(data)
+   else{
+     const resp=await fetch('/round',{method:'POST',headers:{'Content-Type':'application/json'},signal:controller.signal,body:JSON.stringify(data)})
+     r=await resp.json()
+     if(!resp.ok&&!r.error)throw Error('Service error')
+   }
+   if(seq!==version)return
+   if(r.error){put('message',r.error);return}
+   if(!online||round?.turn!==r.turn)put('message','')
+   status(true);display(r)
+ }catch(error){
+   if(seq!==version)return
+   if(local)put('message','Check the seven-digit race code.')
+   else{status(false);put('message','Connection interrupted. Waiting for the booth to confirm the round.')}
+ }finally{
+   clearTimeout(timer)
+   if(read)polling=false;else busy=false
+   buttons()
+ }
+}
+$('clear').onclick=()=>{if(canPlay()&&!busy){mask=0;for(let i=1;i<=9;i++)tile(i);updatePicks()}}
+$('lock').onclick=()=>{if(canPlay()&&bits(mask)===round.puzzle.limit)request('pick',{mask})}
+$('pass').onclick=()=>{
+ if(!active()||!round.mine||busy||!online)return
+ seat=rand()
+ if(!local)try{sessionStorage.setItem('flashNineSeat-'+CONFIG.mode,seat)}catch{}
+ request('switch')
+}
+$('reveal').onclick=()=>{if(host&&active())request('show')}
+$('open').onclick=()=>{
+ if(!host||active())return
+ const code=$('code').value.trim()
+ if(!/^\d{7}$/.test(code))return put('message','Type all seven digits, including initial zeroes.')
+ request('open',{code})
+}
+let manual=false
+$('fixture').onchange=()=>{if($('fixture').value){$('code').value=$('fixture').value;manual=true;banner()}}
+$('code').oninput=()=>{$('fixture').value='';manual=true;banner()}
+$('captured').onclick=()=>{if(lastRace){$('code').value=lastRace;$('fixture').value='';manual=false;banner()}}
+function fly(){
+ const frame=$('pilot')
+ if(!frame){
+   const el=document.createElement('iframe')
+   el.title='Flash Nine pilot screen';el.id='pilot';el.src=local?'Crowd-Run.html':'/pilot'
+   $('pit').append(el)
+ }
+ const start=$('flight').hidden
+ show('flight',start)
+ put('race',start?'Hide pilot screen':'Fly a new race')
+ if(start)$('pilot').focus()
+}
+$('race').onclick=fly
+window.addEventListener('message',event=>{
+ if(local||!host||!$('pilot')||event.origin!==location.origin||event.source!==$('pilot').contentWindow)return
+ if(!/^\d{7}$/.test(event.data?.flight))return
+ lastRace=event.data.flight
+ if(!manual){$('code').value=lastRace;$('fixture').value=''}
+ show('captured',true);put('captured','Use '+lastRace)
+ banner()
+})
+window.addEventListener('keydown',e=>{
+ if(e.repeat||e.altKey||e.ctrlKey||e.metaKey||['INPUT','SELECT','TEXTAREA'].includes(e.target.tagName))return
+ if(/^[1-9]$/.test(e.key))select(+e.key)
+})
+status(true)
+show('host',host);show('join',host&&!local);show('classic',local);show('pass',true)
+if(host&&!local)$('join').href=CONFIG.url
+if(local)$('flight').firstElementChild.textContent='Copy the seven digits at the finish, then type them above. The offline version uses just this screen.'
+put('privacy',local?'Offline rehearsal · One screen · No results sent':'Session only · Your gates and an anonymous seat ID go to this booth. No account or prize verification.')
+request('watch')
+if(!local)setInterval(()=>{if(!document.hidden)request('watch')},1200)
+})()
+
+</script></html>

@@ -59,6 +59,53 @@ for(let i=0;i<Flip.size;i++){
     assert(p)
     verify(p.choices,p.seed,p)
 }
+const signatures=new Set([Flip.demo(0).choices.join('')])
+const counts=new Map(),gateCounts=Array(9).fill(0)
+const order=[]
+assert.deepEqual(Flip.draw(0),Flip.demo(0))
+for(let n=1;n<=Flip.deckSize;n++){
+    const p=Flip.draw(n)
+    verify(p.choices,p.seed,p)
+    assert(!signatures.has(p.choices.join('')))
+    signatures.add(p.choices.join(''));order.push(p.seed)
+    const k=p.options.findIndex(e=>e.after.lead>0)
+    const e=p.options[k]
+    const flight=Flip.runway(p,k)
+    const second=-p.options.map(v=>v.after.lead).sort((x,y)=>y-x)[1]
+    const tier=second>100?0:second>0?1:2
+    assert.equal(n%3,tier)
+    const key=[e.kind,k,flight.target,tier].join('|')
+    counts.set(key,1+(counts.get(key)||0))
+    gateCounts[e.i]++
+    assert.equal(new Set(p.options.map(e=>e.kind)).size,3)
+    assert.equal(new Set(p.options.map(e=>e.swing)).size,3)
+    assert(p.options.filter(e=>e.swing>0).length>=2)
+    for(const [i,c] of p.options.entries()){
+        const f=Flip.runway(p,i)
+        const landing=Flip.land(p,i,f.target)
+        const q={challenge:p,landing,pick:i,flight:f,attempts:1}
+        const message=Flip.coach(q)
+        if(i===k)assert(message.includes(String(e.swing)))
+        else{
+            assert(message.includes(String(-p.base.lead)))
+            assert(Flip.coach({...q,attempts:2}).includes('Try '+'ASD'[k]+' at gate '+(e.i+1)+'.'))
+        }
+        q.landing=Flip.land(p,i,(f.target+1)%3)
+        assert(Flip.coach(q).includes('Aim for '+'ASD'[f.target]))
+        delete q.flight
+        assert(Flip.coach(q).includes('Aim for '+'ASD'[f.target]))
+    }
+}
+assert.equal(Flip.deckSize,729)
+assert.equal(counts.size,81)
+assert([...counts.values()].every(n=>n===9))
+assert(gateCounts.every(n=>n>0))
+for(const offset of [1,23,242,243,555]){
+    const rotated=order.map((v,i)=>Flip.draw(i+1,offset).seed)
+    assert.deepEqual(rotated,order.map((v,i)=>order[(i+offset*3)%order.length]))
+}
+assert.equal(Flip.draw(730).seed,order[0])
+console.log({deck:Flip.deckSize,distinct:signatures.size,strata:counts.size,gateCounts,flightPaths:Flip.deckSize*9})
 let state=733
 function pick(){state=(Math.imul(22695477,state)+1)>>>0;return state>>>8}
 for(let seed=0;seed<4096;seed++){

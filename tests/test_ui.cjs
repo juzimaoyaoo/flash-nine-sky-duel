@@ -319,6 +319,29 @@ check('Wrong plan, missed target, expiry, repeat and idle reset',()=>{
     assert.equal(s.u.page,'home')
     assert.equal(s.writes,0)
 })
+check('Flight mistakes do not cost a puzzle hint or expose the answer',()=>{
+    const s=sim({booth:true})
+    s.press('c');s.frame(50)
+    const original=s.u.call.challenge
+    for(const [j,kind] of ['miss','miss','wrong','miss','wrong','win'].entries()){
+        assert.equal(s.u.call.attempts,[1,1,1,2,2,3][j])
+        assert.equal(s.u.call.challenge,original)
+        const choice=kind==='win'?1:0
+        s.tap('pick'+choice);s.frame(80)
+        const target=s.u.call.flight.target
+        s.tap('aim'+((target+(kind==='miss'?1:0))%3))
+        s.advance(5600)
+        const tip=s.nodes.ann.textContent
+        if(kind==='miss')assert.match(tip,/Aim for/)
+        if(kind==='wrong')assert.match(tip,s.u.call.attempts===1?/need more than/:/Try S at gate 7/)
+        if(kind==='win')assert.match(tip,/You lost 100. Rival lost 780.*680/)
+        s.tap('nextCase');s.frame(40)
+        if(kind==='miss'&&s.u.call.attempts>1)assert.equal(s.u.call.attempts,2)
+        if(kind==='win')assert.equal(s.u.call.attempts,1)
+    }
+    assert.notEqual(s.u.call.challenge,original)
+    assert.equal(s.writes+s.posts,0)
+})
 check('Transfer a real two-pilot loss to the next visitor, leave the ranked result intact',()=>{
     const s=sim()
     s.start('raid')
